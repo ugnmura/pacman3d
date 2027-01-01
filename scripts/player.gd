@@ -44,11 +44,13 @@ func _ready() -> void:
 	_slomo_timer.timeout.connect(_end_slomo)
 
 	Ghost.reset_kill_count()
+	power_pellet_time = maxf(15.0 - float(Events.stage - 1) * 1.2, 7.0)
 	Events.power_pellet_duration = power_pellet_time
 	Events.power_pellet_time_left = 0.0
 	Events.danger_level = 0.0
 	Events.set_can_interact(true)
-	Events.set_lives_left(3)
+	if Events.lives_left <= 0:
+		Events.set_lives_left(3)
 	_apply_settings()
 
 
@@ -154,10 +156,12 @@ func _on_power_pellet_end() -> void:
 
 
 func _on_game_clear() -> void:
+	Sound.play_stage_clear()
 	Events.set_can_interact(false)
 
 
 func _on_die(lives_left: int) -> void:
+	Sound.play_die()
 	Events.set_can_interact(false)
 	Events.danger_level = 0.0
 	if lives_left != 0:

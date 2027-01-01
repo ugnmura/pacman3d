@@ -24,6 +24,7 @@ func die() -> void:
 	if not is_dead:
 		_killed_ghost += 1
 		var points := int(pow(kill_score / 100.0, float(_killed_ghost))) * 100
+		Sound.play_ghost_eat(_killed_ghost)
 		Events.set_total_score(Events.total_score + points)
 		Events.ghost_eaten_score.emit(points, _killed_ghost)
 		_movement.get_eaten()

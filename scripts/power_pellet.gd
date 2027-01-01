@@ -4,4 +4,5 @@ extends Pellet
 
 func _get_collected() -> void:
 	super._get_collected()
+	Sound.play_power_pellet()
 	Events.power_pellet_collect.emit()

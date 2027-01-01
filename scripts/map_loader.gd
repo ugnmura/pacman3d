@@ -46,7 +46,6 @@ func _ready() -> void:
 	_create_ghost_house(map)
 	_create_intersections(map)
 	_create_player(map)
-	_create_minimap()
 	Events.set_pellets_remaining(MapData.pellet_positions.size() + MapData.power_pellet_positions.size(), MapData.pellet_positions.size() + MapData.power_pellet_positions.size())
 
 
@@ -58,68 +57,25 @@ func _exit_tree() -> void:
 
 
 func _on_power_pellet_start() -> void:
-	if _wall_material:
-		var tw := create_tween()
-		tw.tween_method(func(v: float): _wall_material.set_shader_parameter("power_mode", v), 0.0, 1.0, 0.35)
+	_tween_power_mode(0.0, 1.0, 0.35)
 
 
 func _on_power_pellet_end() -> void:
-	if _wall_material:
-		var tw := create_tween()
-		tw.tween_method(func(v: float): _wall_material.set_shader_parameter("power_mode", v), 1.0, 0.0, 0.45)
+	_tween_power_mode(1.0, 0.0, 0.45)
 
 
-## Port of Map.CreateMiniMap: the maze rendered top-down to a 256x256 texture
-## by an orthographic camera (size 10, 5 above the player, straight down) that
-## culls only the minimap render layer. The minimap walls plane, the player's
-## minimap sprite and each pellet's minimap sprite all sit on the minimap
-## render layer, so they appear in the corner texture; the UI's Minimap
-## TextureRect (ui.tscn / ui_manager.gd) displays this viewport's texture.
-func _create_minimap() -> void:
-	var t := MapData.TILE_SIZE
-	var holder := Node3D.new()
-	holder.name = "Minimap"
-	add_child(holder)
-	# SubViewport sharing the main world (MapLoader is a plain Node, so grab
-	# the world from its 3D parent); only the minimap camera inside it renders.
-	var svp := SubViewport.new()
-	svp.name = "MinimapViewport"
-	svp.world_3d = (get_parent() as Node3D).get_world_3d()
-	svp.size = Vector2i(256, 256)
-	svp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	svp.transparent_bg = true
-	svp.add_to_group("minimap_viewport")
-	holder.add_child(svp)
-	var mi := MeshInstance3D.new()
-	mi.name = "Walls"
-	mi.mesh = MeshGenerator.minimap_mesh(MapData.MAP_WIDTH, MapData.MAP_HEIGHT)
-	var tex := ImageTexture.create_from_image(MapData.minimap_wall_texture())
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	mat.albedo_texture = tex
-	mat.emission_enabled = true
-	mat.emission_energy_multiplier = 1.0
-	mat.emission_texture = tex
-	mi.material_override = mat
-	mi.layers = MINIMAP_RENDER_LAYER
-	# place the wall plane under the maze (original: minimapWalls at y=-tileSize)
-	mi.position.y = -t
-	holder.add_child(mi)
-	var cam := Camera3D.new()
-	cam.name = "MinimapCamera"
-	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	# Unity orthographicSize=10 is half-height -> 20 units full height in Godot.
-	cam.size = 20.0
-	cam.near = 0.3
-	cam.far = 1000.0
-	cam.cull_mask = MINIMAP_RENDER_LAYER
-	cam.rotation.x = deg_to_rad(-90)
-	cam.current = true
-	svp.add_child(cam)
-	var follow := MinimapCameraFollow.new()
-	follow.target_camera = cam
-	svp.add_child(follow)
+func _tween_power_mode(from_v: float, to_v: float, dur: float) -> void:
+	var env_node := get_parent().get_node_or_null("WorldEnvironment") as WorldEnvironment
+	var sky_mat: ShaderMaterial = null
+	if env_node and env_node.environment and env_node.environment.sky:
+		sky_mat = env_node.environment.sky.sky_material as ShaderMaterial
+	var tw := create_tween()
+	tw.tween_method(func(v: float):
+		if _wall_material:
+			_wall_material.set_shader_parameter("power_mode", v)
+		if sky_mat:
+			sky_mat.set_shader_parameter("power_mode", v)
+	, from_v, to_v, dur)
 
 
 func _build_materials() -> void:
@@ -131,13 +87,23 @@ func _build_materials() -> void:
 
 
 ## Port of Map.CreateNormalWalls + CreateGhostTraversableWalls.
+## Visual normal walls extend seamlessly past open warp-tunnel edges so the
+## warp corridor continues naturally in real 3D with zero portal shader.
 func _create_walls(map: Node3D) -> void:
 	var walls := Node3D.new()
 	walls.name = "Walls"
 	map.add_child(walls)
-	_add_wall_mesh(walls, MeshGenerator.mesh_from_height_map(MapData.get_walls()), _wall_material, WALL_LAYER, "NormalWall")
+	var has_horiz_warp := false
+	for z in MapData.MAP_HEIGHT:
+		if not MapData.is_wall(0, z) and not MapData.is_wall(MapData.MAP_WIDTH - 1, z):
+			has_horiz_warp = true
+			break
+	var ext_x := 14 if has_horiz_warp else 0
+	var vis_mesh := MeshGenerator.mesh_from_height_map_wrapped(MapData.get_walls(), ext_x, 0)
+	var col_mesh := MeshGenerator.mesh_from_height_map(MapData.get_walls())
+	_add_wall_mesh_split(walls, vis_mesh, col_mesh, _wall_material, WALL_LAYER, "NormalWall")
 
-	# ghost-house traversable walls (blue in the map)
+	# ghost-house traversable walls (green in the map)
 	var ghost_map: Array[PackedByteArray] = []
 	for y in MapData.MAP_HEIGHT:
 		var row := PackedByteArray()
@@ -146,24 +112,36 @@ func _create_walls(map: Node3D) -> void:
 		ghost_map.append(row)
 	for p in MapData.ghost_traversable_positions:
 		ghost_map[p.y][p.x] = 1
-	_add_wall_mesh(walls, MeshGenerator.mesh_cubes_from_height_map(ghost_map), _ghost_wall_material, GHOST_WALL_LAYER, "GhostTraversableWalls")
+	var gmesh := MeshGenerator.mesh_cubes_from_height_map(ghost_map)
+	_add_wall_mesh_split(walls, gmesh, gmesh, _ghost_wall_material, GHOST_WALL_LAYER, "GhostTraversableWalls")
+	if not MapData.ghost_traversable_positions.is_empty():
+		var avg := Vector3.ZERO
+		for p in MapData.ghost_traversable_positions:
+			avg += MapData.index_to_position(p)
+		avg /= float(MapData.ghost_traversable_positions.size())
+		var gate_light := OmniLight3D.new()
+		gate_light.name = "GhostGateGlow"
+		gate_light.position = avg + Vector3(0.0, 0.5, 0.0)
+		gate_light.light_color = Color(1.0, 0.58, 0.18, 1.0)
+		gate_light.light_energy = 1.15
+		gate_light.omni_range = 8.0
+		gate_light.omni_attenuation = 1.6
+		walls.add_child(gate_light)
 
 
-func _add_wall_mesh(parent: Node3D, mesh: Mesh, material: Material, layer_mask: int, name: String) -> void:
+func _add_wall_mesh_split(parent: Node3D, vis_mesh: Mesh, col_mesh: Mesh, material: Material, layer_mask: int, node_name: String) -> void:
 	var mi := MeshInstance3D.new()
-	mi.name = name
-	mi.mesh = mesh
+	mi.name = node_name
+	mi.mesh = vis_mesh
 	mi.material_override = material
 	parent.add_child(mi)
 	if layer_mask != 0:
-		# wall collision (walls block both player and ghosts, as in the
-		# original layer matrix)
 		var body := StaticBody3D.new()
-		body.name = name + "_Col"
+		body.name = node_name + "_Col"
 		body.collision_layer = layer_mask
 		body.collision_mask = 0
 		var col := CollisionShape3D.new()
-		col.shape = mesh.create_trimesh_shape()
+		col.shape = col_mesh.create_trimesh_shape()
 		body.add_child(col)
 		parent.add_child(body)
 
@@ -230,6 +208,8 @@ func _spawn_ghost(parent: Node3D, scene: PackedScene, tag: String, positions: Ar
 		var g: Node3D = scene.instantiate()
 		g.name = tag + " " + str(i)
 		g.position = MapData.index_to_position(positions[i])
+		if g is Movement:
+			(g as Movement).speed = minf(7.5 * (1.0 + float(Events.stage - 1) * 0.06), 10.5)
 		g.add_to_group("ghosts")
 		g.add_to_group("traveller")
 		if tag == "Blinky":

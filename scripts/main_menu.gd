@@ -7,8 +7,8 @@ extends Node
 @onready var main_panel: Control = $Canvas/Main
 @onready var options_panel: Control = $Canvas/Options
 @onready var about_panel: Control = $Canvas/About
-@onready var high_score_label: Label = $Canvas/Main/HeaderBox/HighScoreLabel
-@onready var play_button: Button = $Canvas/Main/MenuCard/VBox/PlayButton
+@onready var high_score_label: Label = $Canvas/Main/LeftColumn/HeaderBox/HighScoreLabel
+@onready var play_button: Button = $Canvas/Main/LeftColumn/MenuCard/VBox/PlayButton
 @onready var camera_pivot: Node3D = $CameraPivot
 @onready var showcase_root: Node3D = $ShowcaseRoot
 @onready var edge_quad: MeshInstance3D = $CameraPivot/Camera3D/EdgeDetectQuad
@@ -29,9 +29,17 @@ func _ready() -> void:
 		high_score_label.text = "HIGH SCORE: %d" % Events.high_score
 	if play_button:
 		play_button.grab_focus()
+	_wire_button_hover_sfx($Canvas)
 	Events.settings_changed.connect(_apply_graphics_settings)
 	_apply_graphics_settings()
 	_build_3d_showcase()
+
+
+func _wire_button_hover_sfx(root: Node) -> void:
+	for child in root.get_children():
+		if child is BaseButton:
+			child.mouse_entered.connect(func(): Sound.play_ui_hover())
+		_wire_button_hover_sfx(child)
 
 
 func _exit_tree() -> void:
@@ -48,7 +56,7 @@ func _build_3d_showcase() -> void:
 	if showcase_root == null:
 		return
 
-	# Neon cyber-grid floor platform
+	# Clean dark matte studio floor platform
 	var floor_mesh := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(28, 28)
@@ -58,14 +66,15 @@ func _build_3d_showcase() -> void:
 	floor_mesh.material_override = wall_mat
 	showcase_root.add_child(floor_mesh)
 
-	# Glowing central Power Pellet
+	# Glowing central faceted Power Pellet
 	var pp_mesh := MeshInstance3D.new()
 	pp_mesh.mesh = load("res://meshes/power_pellet.tres")
 	var pp_mat := StandardMaterial3D.new()
 	pp_mat.albedo_color = Color(1.0, 0.55, 0.2, 1.0)
+	pp_mat.roughness = 0.22
 	pp_mat.emission_enabled = true
 	pp_mat.emission = Color(1.0, 0.48, 0.12, 1.0)
-	pp_mat.emission_energy_multiplier = 2.0
+	pp_mat.emission_energy_multiplier = 1.5
 	pp_mesh.material_override = pp_mat
 	pp_mesh.position = Vector3(0.0, 1.35, 0.0)
 	pp_mesh.scale = Vector3.ONE * 1.15
@@ -79,44 +88,68 @@ func _build_3d_showcase() -> void:
 	center_light.position = Vector3(0.0, 1.6, 0.0)
 	showcase_root.add_child(center_light)
 
-	# Orbiting 4 classic ghosts (Blinky, Pinky, Inky, Clyde)
+	# Orbiting 4 sculpted classic ghosts (Blinky, Pinky, Inky, Clyde)
 	var ghost_specs := [
-		["res://textures/RedGhost.png", Color(1.0, 0.2, 0.2)],
-		["res://textures/PinkGhost.png", Color(1.0, 0.35, 0.85)],
-		["res://textures/CyanGhost.png", Color(0.1, 0.95, 1.0)],
-		["res://textures/OrangeGhost.png", Color(1.0, 0.55, 0.1)],
+		[Color(1.0, 0.14, 0.18), Color(0.55, 0.08, 0.22), Color(0.32, 0.02, 0.06)],
+		[Color(1.0, 0.34, 0.82), Color(0.58, 0.14, 0.62), Color(0.42, 0.05, 0.34)],
+		[Color(0.05, 0.92, 1.0), Color(0.06, 0.42, 0.85), Color(0.02, 0.25, 0.38)],
+		[Color(1.0, 0.56, 0.08), Color(0.68, 0.24, 0.05), Color(0.42, 0.16, 0.02)],
 	]
 	var body_mesh: Mesh = load("res://meshes/ghost_body.tres")
-	var eye_mesh: Mesh = load("res://meshes/ghost_eyes.tres")
+	var sclera_mesh: Mesh = load("res://meshes/ghost_sclera.tres")
+	var pupils_mesh: Mesh = load("res://meshes/ghost_pupils.tres")
 	var slice_shader: Shader = load("res://shaders/slice.gdshader")
+
+	var sclera_mat := ShaderMaterial.new()
+	sclera_mat.shader = slice_shader
+	sclera_mat.set_shader_parameter("albedo_color", Color(0.98, 0.99, 1.0))
+	sclera_mat.set_shader_parameter("roughness", 0.12)
+	sclera_mat.set_shader_parameter("emission_strength", 0.45)
+
+	var pupil_mat := ShaderMaterial.new()
+	pupil_mat.shader = slice_shader
+	pupil_mat.set_shader_parameter("albedo_color", Color(0.05, 0.08, 0.24))
+	pupil_mat.set_shader_parameter("roughness", 0.08)
+	pupil_mat.set_shader_parameter("emission_strength", 0.08)
 
 	for i in range(ghost_specs.size()):
 		var holder := Node3D.new()
-		var tex: Texture2D = load(ghost_specs[i][0])
-		var gcol: Color = ghost_specs[i][1]
+		var gcol: Color = ghost_specs[i][0]
+		var hem: Color = ghost_specs[i][1]
+		var brow_col: Color = ghost_specs[i][2]
+
 		var mat := ShaderMaterial.new()
 		mat.shader = slice_shader
-		mat.set_shader_parameter("albedo", tex)
-		mat.set_shader_parameter("has_albedo", 1.0)
-		mat.set_shader_parameter("emission_strength", 0.3)
+		mat.set_shader_parameter("albedo_color", gcol)
+		mat.set_shader_parameter("hem_color", hem)
+		mat.set_shader_parameter("use_hem_gradient", 1.0)
+		mat.set_shader_parameter("roughness", 0.25)
+		mat.set_shader_parameter("emission_strength", 0.34)
+		mat.set_shader_parameter("rim_strength", 0.72)
+		mat.set_shader_parameter("skirt_wave", 1.0)
 
 		var body := MeshInstance3D.new()
 		body.mesh = body_mesh
 		body.material_override = mat
 		holder.add_child(body)
 
-		var eyes := MeshInstance3D.new()
-		eyes.mesh = eye_mesh
-		eyes.material_override = mat
-		holder.add_child(eyes)
+		var sclera := MeshInstance3D.new()
+		sclera.mesh = sclera_mesh
+		sclera.material_override = sclera_mat
+		holder.add_child(sclera)
+
+		var pupils := MeshInstance3D.new()
+		pupils.mesh = pupils_mesh
+		pupils.material_override = pupil_mat
+		holder.add_child(pupils)
 
 		var light := OmniLight3D.new()
 		light.light_color = gcol
 		light.light_energy = 1.6
-		light.omni_range = 6.0
+		light.omni_range = 6.5
 		holder.add_child(light)
 
-		holder.scale = Vector3.ONE * 0.72
+		holder.scale = Vector3.ONE * 1.15
 		showcase_root.add_child(holder)
 		_orbit_ghosts.append(holder)
 
@@ -143,33 +176,47 @@ func _unhandled_input(event: InputEvent) -> void:
 			_on_back()
 
 
+func _fade_panel_in(panel: Control) -> void:
+	panel.visible = true
+	panel.modulate.a = 0.0
+	var tw := create_tween()
+	tw.tween_property(panel, "modulate:a", 1.0, 0.16)
+
+
 func _on_play() -> void:
+	Sound.play_ui_click()
+	Events.stage = 1
 	Events.set_total_score(0)
 	Events.set_lives_left(3)
 	SceneLoader.load_scene(SceneLoader.MAIN)
 
 
 func _on_options() -> void:
+	Sound.play_ui_click()
 	main_panel.visible = false
-	options_panel.visible = true
+	_fade_panel_in(options_panel)
 
 
 func _on_about() -> void:
+	Sound.play_ui_click()
 	main_panel.visible = false
-	about_panel.visible = true
+	_fade_panel_in(about_panel)
 
 
 func _on_back() -> void:
+	Sound.play_ui_click()
 	options_panel.visible = false
 	about_panel.visible = false
-	main_panel.visible = true
+	_fade_panel_in(main_panel)
 	if play_button:
 		play_button.grab_focus()
 
 
 func _on_quit() -> void:
+	Sound.play_ui_click()
 	get_tree().quit()
 
 
 func _on_open_url() -> void:
+	Sound.play_ui_click()
 	OS.shell_open(ITCH_URL)

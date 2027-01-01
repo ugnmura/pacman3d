@@ -10,6 +10,10 @@ static func reset_registry() -> void:
 	_all_food.clear()
 
 
+static func get_all_food() -> Array[Pellet]:
+	return _all_food
+
+
 func _ready() -> void:
 	super._ready()
 	_all_food.append(self)

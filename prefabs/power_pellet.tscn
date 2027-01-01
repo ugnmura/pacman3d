@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/power_pellet.gd" id="1"]
 [ext_resource type="Mesh" path="res://meshes/power_pellet.tres" id="2"]
@@ -7,30 +7,20 @@
 radius = 0.55
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pp"]
-albedo_color = Color(1, 0.55, 0.2, 1)
+albedo_color = Color(1, 0.54, 0.20, 1)
 roughness = 0.25
 emission_enabled = true
-emission = Color(1, 0.45, 0.1, 1)
-emission_energy_multiplier = 1.6
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_minimap_pp"]
-shading_mode = 0
-emission_enabled = true
-emission = Color(1, 0.501961, 0.25098, 1)
-emission_energy_multiplier = 1.2
-
-[sub_resource type="PlaneMesh" id="PlaneMesh_minimap"]
-material = SubResource("StandardMaterial3D_minimap_pp")
-size = Vector2(1.05, 1.05)
+emission = Color(1, 0.45, 0.10, 1)
+emission_energy_multiplier = 1.4
 
 [node name="PowerPellet" type="Node3D"]
 script = ExtResource("1")
 score = 50
 effect_duration = 1.0
-spin_speed = 2.6
-bob_amplitude = 0.1
-bob_speed = 3.8
-pulse_scale = 0.12
+spin_speed = 2.5
+bob_amplitude = 0.09
+bob_speed = 3.6
+pulse_scale = 0.11
 
 [node name="Area" type="Area3D" parent="."]
 collision_layer = 2048
@@ -46,11 +36,6 @@ material_override = SubResource("StandardMaterial3D_pp")
 
 [node name="Glow" type="OmniLight3D" parent="."]
 light_color = Color(1, 0.55, 0.15, 1)
-light_energy = 2.0
+light_energy = 1.6
 omni_range = 6.0
-omni_attenuation = 1.4
-
-[node name="Minimap" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
-layers = 2
-mesh = SubResource("PlaneMesh_minimap")
+omni_attenuation = 1.5

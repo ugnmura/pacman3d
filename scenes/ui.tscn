@@ -1,20 +1,22 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui_manager.gd" id="1"]
 [ext_resource type="Theme" path="res://ui/arcade_theme.tres" id="2"]
 [ext_resource type="Texture2D" path="res://ui/CenterCircle.png" id="3"]
+[ext_resource type="Script" path="res://scripts/radar_minimap.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/threat_indicator.gd" id="5"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hud_pill"]
 content_margin_left = 14.0
 content_margin_top = 8.0
 content_margin_right = 14.0
 content_margin_bottom = 8.0
-bg_color = Color(0.03, 0.05, 0.12, 0.78)
+bg_color = Color(0.06, 0.075, 0.105, 0.84)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(0.18, 0.58, 1.0, 0.85)
+border_color = Color(0.45, 0.52, 0.62, 0.85)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
@@ -117,13 +119,12 @@ theme_override_colors/font_color = Color(0.55, 0.72, 0.92, 0.85)
 theme_override_font_sizes/font_size = 22
 text = "[M]"
 
-[node name="Minimap" type="TextureRect" parent="InGame/MinimapFrame/VBox"]
+[node name="Minimap" type="Control" parent="InGame/MinimapFrame/VBox"]
 custom_minimum_size = Vector2(216, 216)
 layout_mode = 2
 size_flags_vertical = 3
 mouse_filter = 2
-expand_mode = 1
-stretch_mode = 5
+script = ExtResource("4")
 
 [node name="ScorePanel" type="PanelContainer" parent="InGame"]
 layout_mode = 1
@@ -143,6 +144,7 @@ theme_override_constants/separation = 2
 
 [node name="TopRow" type="HBoxContainer" parent="InGame/ScorePanel/VBox"]
 layout_mode = 2
+theme_override_constants/separation = 12
 
 [node name="ScoreTag" type="Label" parent="InGame/ScorePanel/VBox/TopRow"]
 layout_mode = 2
@@ -151,8 +153,17 @@ theme_override_colors/font_color = Color(0.45, 0.85, 1, 1)
 theme_override_font_sizes/font_size = 24
 text = "SCORE"
 
+[node name="StageLabel" type="Label" parent="InGame/ScorePanel/VBox/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.86, 0.92, 1, 0.9)
+theme_override_font_sizes/font_size = 24
+text = "STAGE 1"
+horizontal_alignment = 1
+
 [node name="BestLabel" type="Label" parent="InGame/ScorePanel/VBox/TopRow"]
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_colors/font_color = Color(1, 0.88, 0.35, 0.92)
 theme_override_font_sizes/font_size = 24
 text = "BEST 0"
@@ -212,6 +223,14 @@ layout_mode = 2
 theme_override_constants/separation = 10
 alignment = 2
 
+[node name="ThreatIndicator" type="Control" parent="InGame"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("5")
+
 [node name="Reticle" type="TextureRect" parent="InGame"]
 modulate = Color(1, 1, 1, 0.42)
 layout_mode = 1
@@ -228,6 +247,27 @@ mouse_filter = 2
 texture = ExtResource("3")
 expand_mode = 1
 stretch_mode = 5
+
+[node name="ReadyBanner" type="Label" parent="InGame"]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -320.0
+offset_top = -150.0
+offset_right = 320.0
+offset_bottom = -64.0
+theme_override_colors/font_color = Color(1, 0.94, 0.38, 1)
+theme_override_colors/font_shadow_color = Color(0.05, 0.08, 0.16, 0.92)
+theme_override_constants/shadow_offset_x = 3
+theme_override_constants/shadow_offset_y = 3
+theme_override_font_sizes/font_size = 68
+text = "STAGE 1  —  READY!"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="ComboPopup" type="Label" parent="InGame"]
 visible = false
@@ -323,22 +363,49 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -290.0
-offset_top = -270.0
-offset_right = 290.0
-offset_bottom = 270.0
+offset_left = -295.0
+offset_top = -305.0
+offset_right = 295.0
+offset_bottom = 305.0
 
 [node name="VBox" type="VBoxContainer" parent="Paused/Card"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 14
 alignment = 1
 
 [node name="Title" type="Label" parent="Paused/Card/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.45, 0.92, 1, 1)
-theme_override_font_sizes/font_size = 86
+theme_override_font_sizes/font_size = 82
 text = "PAUSED"
 horizontal_alignment = 1
+
+[node name="VolRow" type="HBoxContainer" parent="Paused/Card/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="Paused/Card/VBox/VolRow"]
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+text = "Volume"
+
+[node name="Slider" type="HSlider" parent="Paused/Card/VBox/VolRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+min_value = 0.0
+max_value = 1.0
+step = 0.05
+value = 0.75
+
+[node name="Val" type="Label" parent="Paused/Card/VBox/VolRow"]
+custom_minimum_size = Vector2(76, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.92, 0.35, 1)
+theme_override_font_sizes/font_size = 30
+text = "75%"
+horizontal_alignment = 2
 
 [node name="SensRow" type="HBoxContainer" parent="Paused/Card/VBox"]
 layout_mode = 2
@@ -529,11 +596,12 @@ theme_override_font_sizes/font_size = 36
 text = "★ NEW HIGH SCORE ★"
 horizontal_alignment = 1
 
-[node name="RetryButton" type="Button" parent="GameClearScreen/Card/VBox"]
+[node name="NextStageButton" type="Button" parent="GameClearScreen/Card/VBox"]
 custom_minimum_size = Vector2(360, 76)
 layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.96, 0.55, 1)
 theme_override_font_sizes/font_size = 56
-text = "Play Again [R]"
+text = "Next Stage [Enter]"
 
 [node name="MainMenuButton" type="Button" parent="GameClearScreen/Card/VBox"]
 custom_minimum_size = Vector2(360, 76)
@@ -546,5 +614,5 @@ text = "Main Menu"
 [connection signal="pressed" from="Paused/Card/VBox/MainMenuButton" to="." method="_on_main_menu_pressed"]
 [connection signal="pressed" from="GameOverScreen/Card/VBox/RetryButton" to="." method="_on_retry_pressed"]
 [connection signal="pressed" from="GameOverScreen/Card/VBox/MainMenuButton" to="." method="_on_main_menu_pressed"]
-[connection signal="pressed" from="GameClearScreen/Card/VBox/RetryButton" to="." method="_on_retry_pressed"]
+[connection signal="pressed" from="GameClearScreen/Card/VBox/NextStageButton" to="." method="_on_next_stage_pressed"]
 [connection signal="pressed" from="GameClearScreen/Card/VBox/MainMenuButton" to="." method="_on_main_menu_pressed"]

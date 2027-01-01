@@ -50,6 +50,7 @@ func _on_body_entered(body: Node3D) -> void:
 
 func _get_collected() -> void:
 	_collected = true
+	Sound.play_waka()
 	Events.set_total_score(Events.total_score + score)
 	_spawn_effect()
 	queue_free()

@@ -36,15 +36,15 @@ uniform float gl_time = 0.0;
 uniform float dg_intensity = 0.0;
 uniform float dg_has_trash = 0.0;
 
-// Unity ColorGrading (Game_PostProcessing_Profile.asset)
-uniform float post_exposure = 0.85;
-uniform vec3 color_filter = vec3(1.5, 1.5, 1.5);
-uniform float white_balance = -50.0;  // -50 normal / +50 power pellet
+// Balanced filmic ColorGrading (preserves tactile concrete/metal wall detail)
+uniform float post_exposure = 0.22;
+uniform vec3 color_filter = vec3(1.04, 1.04, 1.05);
+uniform float white_balance = -8.0;   // subtle cool space normal / +42 warm power pellet
 uniform float tint = 0.0;
-uniform float saturation = 25.0;      // -100..100
-uniform float contrast = 50.0;        // -100..100
-uniform vec4 cg_lift = vec4(0.72335947, 0.960276, 1.0, -0.14051229);
-uniform vec4 cg_gain = vec4(1.0, 0.6435726, 0.6475301, -0.5752637);
+uniform float saturation = 8.0;       // -100..100
+uniform float contrast = 6.0;         // -100..100
+uniform vec4 cg_lift = vec4(0.99, 0.995, 1.0, 0.012);
+uniform vec4 cg_gain = vec4(1.0, 0.98, 0.97, -0.06);
 
 // Unity ChromaticAberration (0.2 normal / 1.0 power pellet)
 uniform float chromatic_aberration = 0.2;

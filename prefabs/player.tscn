@@ -12,7 +12,7 @@
 [ext_resource type="Shader" path="res://shaders/edge_detect.gdshader" id="10"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_player"]
-radius = 0.75
+radius = 0.62
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_post"]
 shader = ExtResource("7")
@@ -90,11 +90,6 @@ shape = SubResource("SphereShape3D_player")
 [node name="PlayerRenderer" type="MeshInstance3D" parent="Graphics"]
 cast_shadow = 0
 mesh = SubResource("SphereMesh_body")
-
-[node name="MinimapSprite" type="MeshInstance3D" parent="Graphics"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
-layers = 2
-mesh = SubResource("PlaneMesh_minimap")
 
 [node name="Head" type="Node3D" parent="."]
 

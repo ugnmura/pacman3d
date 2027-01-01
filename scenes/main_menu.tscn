@@ -3,12 +3,11 @@
 [ext_resource type="Script" path="res://scripts/main_menu.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/options_menu.gd" id="2"]
 [ext_resource type="Theme" path="res://ui/arcade_theme.tres" id="3"]
-[ext_resource type="Texture2D" path="res://textures/skybox/skybox_panoramic.png" id="4"]
+[ext_resource type="Shader" path="res://shaders/cosmos_sky.gdshader" id="4"]
 [ext_resource type="Shader" path="res://shaders/edge_detect.gdshader" id="5"]
 
-[sub_resource type="PanoramaSkyMaterial" id="sky_mat"]
-panorama = ExtResource("4")
-energy_multiplier = 0.72
+[sub_resource type="ShaderMaterial" id="sky_mat"]
+shader = ExtResource("4")
 
 [sub_resource type="Sky" id="sky"]
 sky_material = SubResource("sky_mat")
@@ -17,13 +16,21 @@ sky_material = SubResource("sky_mat")
 background_mode = 2
 sky = SubResource("sky")
 ambient_light_source = 3
-ambient_light_color = Color(0.5, 0.56, 0.7, 1)
-ambient_light_sky_contribution = 0.65
-ambient_light_energy = 1.6
+ambient_light_color = Color(0.45, 0.5, 0.62, 1)
+ambient_light_sky_contribution = 0.45
+ambient_light_energy = 1.2
 tonemap_mode = 2
 glow_enabled = true
-glow_intensity = 0.45
-glow_bloom = 0.15
+glow_intensity = 0.35
+glow_bloom = 0.08
+glow_hdr_threshold = 1.05
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.05, 0.06, 0.09, 1)
+fog_density = 0.72
+fog_sky_affect = 0.08
+fog_depth_begin = 10.0
+fog_depth_end = 24.0
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_menu_edge"]
 render_priority = -10
@@ -46,11 +53,11 @@ light_energy = 1.2
 [node name="ShowcaseRoot" type="Node3D" parent="."]
 
 [node name="CameraPivot" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, 0)
 
 [node name="Camera3D" type="Camera3D" parent="CameraPivot"]
-transform = Transform3D(1, 0, 0, 0, 0.945519, 0.325568, 0, -0.325568, 0.945519, 0, 2.3, 7.6)
-fov = 55.0
+transform = Transform3D(1, 0, 0, 0, 0.945519, 0.325568, 0, -0.325568, 0.945519, -2.7, 2.35, 8.7)
+fov = 50.0
 current = true
 
 [node name="EdgeDetectQuad" type="MeshInstance3D" parent="CameraPivot/Camera3D"]
@@ -66,7 +73,7 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
-color = Color(0.01, 0.02, 0.06, 0.38)
+color = Color(0.015, 0.02, 0.04, 0.22)
 
 [node name="Main" type="Control" parent="Canvas"]
 layout_mode = 3
@@ -75,99 +82,88 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 theme = ExtResource("3")
 
-[node name="HeaderBox" type="VBoxContainer" parent="Canvas/Main"]
+[node name="LeftColumn" type="VBoxContainer" parent="Canvas/Main"]
 layout_mode = 1
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -380.0
-offset_top = 64.0
-offset_right = 380.0
-offset_bottom = 264.0
-theme_override_constants/separation = 4
+anchors_preset = 4
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = 76.0
+offset_top = -310.0
+offset_right = 516.0
+offset_bottom = 310.0
+theme_override_constants/separation = 22
 alignment = 1
 
-[node name="Title" type="Label" parent="Canvas/Main/HeaderBox"]
+[node name="HeaderBox" type="VBoxContainer" parent="Canvas/Main/LeftColumn"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.92, 0.22, 1)
-theme_override_colors/font_shadow_color = Color(0.1, 0.35, 1, 0.9)
+theme_override_constants/separation = 4
+
+[node name="Title" type="Label" parent="Canvas/Main/LeftColumn/HeaderBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.92, 0.26, 1)
+theme_override_colors/font_shadow_color = Color(0.05, 0.08, 0.16, 0.95)
 theme_override_constants/shadow_offset_x = 4
 theme_override_constants/shadow_offset_y = 4
-theme_override_font_sizes/font_size = 116
+theme_override_font_sizes/font_size = 104
 text = "PAC-MAN 3D"
-horizontal_alignment = 1
 
-[node name="Subtitle" type="Label" parent="Canvas/Main/HeaderBox"]
+[node name="Subtitle" type="Label" parent="Canvas/Main/LeftColumn/HeaderBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.42, 0.92, 1, 0.95)
-theme_override_font_sizes/font_size = 34
-text = "FIRST-PERSON NEON ARCADE"
-horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.68, 0.84, 0.96, 0.92)
+theme_override_font_sizes/font_size = 32
+text = "FIRST-PERSON 3D ARCADE"
 
-[node name="HighScoreLabel" type="Label" parent="Canvas/Main/HeaderBox"]
+[node name="HighScoreLabel" type="Label" parent="Canvas/Main/LeftColumn/HeaderBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.85, 0.45, 0.92)
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 28
 text = "HIGH SCORE: 0"
-horizontal_alignment = 1
 
-[node name="MenuCard" type="PanelContainer" parent="Canvas/Main"]
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -210.0
-offset_top = -120.0
-offset_right = 210.0
-offset_bottom = 260.0
-
-[node name="VBox" type="VBoxContainer" parent="Canvas/Main/MenuCard"]
+[node name="MenuCard" type="PanelContainer" parent="Canvas/Main/LeftColumn"]
 layout_mode = 2
-theme_override_constants/separation = 14
+
+[node name="VBox" type="VBoxContainer" parent="Canvas/Main/LeftColumn/MenuCard"]
+layout_mode = 2
+theme_override_constants/separation = 12
 alignment = 1
 
-[node name="PlayButton" type="Button" parent="Canvas/Main/MenuCard/VBox"]
-custom_minimum_size = Vector2(360, 74)
+[node name="PlayButton" type="Button" parent="Canvas/Main/LeftColumn/MenuCard/VBox"]
+custom_minimum_size = Vector2(360, 72)
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.96, 0.55, 1)
-theme_override_font_sizes/font_size = 62
+theme_override_font_sizes/font_size = 60
 text = "PLAY"
 
-[node name="OptionsButton" type="Button" parent="Canvas/Main/MenuCard/VBox"]
-custom_minimum_size = Vector2(360, 68)
+[node name="OptionsButton" type="Button" parent="Canvas/Main/LeftColumn/MenuCard/VBox"]
+custom_minimum_size = Vector2(360, 64)
 layout_mode = 2
-theme_override_font_sizes/font_size = 54
+theme_override_font_sizes/font_size = 50
 text = "OPTIONS"
 
-[node name="AboutButton" type="Button" parent="Canvas/Main/MenuCard/VBox"]
-custom_minimum_size = Vector2(360, 68)
+[node name="AboutButton" type="Button" parent="Canvas/Main/LeftColumn/MenuCard/VBox"]
+custom_minimum_size = Vector2(360, 64)
 layout_mode = 2
-theme_override_font_sizes/font_size = 54
+theme_override_font_sizes/font_size = 50
 text = "CONTROLS & ABOUT"
 
-[node name="QuitButton" type="Button" parent="Canvas/Main/MenuCard/VBox"]
-custom_minimum_size = Vector2(360, 68)
+[node name="QuitButton" type="Button" parent="Canvas/Main/LeftColumn/MenuCard/VBox"]
+custom_minimum_size = Vector2(360, 64)
 layout_mode = 2
-theme_override_font_sizes/font_size = 54
+theme_override_font_sizes/font_size = 50
 text = "QUIT"
 
 [node name="FooterHint" type="Label" parent="Canvas/Main"]
 layout_mode = 1
-anchors_preset = 7
-anchor_left = 0.5
+anchors_preset = 2
 anchor_top = 1.0
-anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -360.0
-offset_top = -54.0
-offset_right = 360.0
+offset_left = 76.0
+offset_top = -50.0
+offset_right = 760.0
 offset_bottom = -16.0
-theme_override_colors/font_color = Color(0.65, 0.84, 1, 0.8)
-theme_override_font_sizes/font_size = 26
+theme_override_colors/font_color = Color(0.72, 0.84, 0.96, 0.78)
+theme_override_font_sizes/font_size = 24
 text = "WASD Move  ·  Mouse Look  ·  M Toggle Radar  ·  ESC Pause"
-horizontal_alignment = 1
 
 [node name="Options" type="Control" parent="Canvas"]
 visible = false
@@ -191,22 +187,49 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -340.0
-offset_top = -275.0
-offset_right = 340.0
-offset_bottom = 275.0
+offset_left = -345.0
+offset_top = -310.0
+offset_right = 345.0
+offset_bottom = 310.0
 
 [node name="VBox" type="VBoxContainer" parent="Canvas/Options/Card"]
 layout_mode = 2
-theme_override_constants/separation = 18
+theme_override_constants/separation = 16
 alignment = 1
 
 [node name="Title" type="Label" parent="Canvas/Options/Card/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.42, 0.92, 1, 1)
-theme_override_font_sizes/font_size = 78
+theme_override_font_sizes/font_size = 76
 text = "OPTIONS"
 horizontal_alignment = 1
+
+[node name="Volume" type="HBoxContainer" parent="Canvas/Options/Card/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Label" type="Label" parent="Canvas/Options/Card/VBox/Volume"]
+custom_minimum_size = Vector2(230, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 38
+text = "Master Volume"
+
+[node name="Slider" type="HSlider" parent="Canvas/Options/Card/VBox/Volume"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+min_value = 0.0
+max_value = 1.0
+step = 0.05
+value = 0.75
+
+[node name="ValueLabel" type="Label" parent="Canvas/Options/Card/VBox/Volume"]
+custom_minimum_size = Vector2(84, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.92, 0.3, 1)
+theme_override_font_sizes/font_size = 36
+text = "75%"
+horizontal_alignment = 2
 
 [node name="Sensitivity" type="HBoxContainer" parent="Canvas/Options/Card/VBox"]
 layout_mode = 2
@@ -269,7 +292,7 @@ layout_mode = 2
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 38
-text = "Neon Edge Outlines"
+text = "Edge Outlines"
 
 [node name="Toggle" type="CheckButton" parent="Canvas/Options/Card/VBox/EdgeOutlines"]
 layout_mode = 2
@@ -311,6 +334,8 @@ text = "Back [ESC]"
 
 [node name="OptionsMenu" type="Node" parent="Canvas/Options"]
 script = ExtResource("2")
+volume_slider = NodePath("../Card/VBox/Volume/Slider")
+volume_label = NodePath("../Card/VBox/Volume/ValueLabel")
 sensitivity_slider = NodePath("../Card/VBox/Sensitivity/Slider")
 sensitivity_label = NodePath("../Card/VBox/Sensitivity/ValueLabel")
 fov_slider = NodePath("../Card/VBox/FOV/Slider")
@@ -389,10 +414,10 @@ size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 48
 text = "Back [ESC]"
 
-[connection signal="pressed" from="Canvas/Main/MenuCard/VBox/PlayButton" to="." method="_on_play"]
-[connection signal="pressed" from="Canvas/Main/MenuCard/VBox/OptionsButton" to="." method="_on_options"]
-[connection signal="pressed" from="Canvas/Main/MenuCard/VBox/AboutButton" to="." method="_on_about"]
-[connection signal="pressed" from="Canvas/Main/MenuCard/VBox/QuitButton" to="." method="_on_quit"]
+[connection signal="pressed" from="Canvas/Main/LeftColumn/MenuCard/VBox/PlayButton" to="." method="_on_play"]
+[connection signal="pressed" from="Canvas/Main/LeftColumn/MenuCard/VBox/OptionsButton" to="." method="_on_options"]
+[connection signal="pressed" from="Canvas/Main/LeftColumn/MenuCard/VBox/AboutButton" to="." method="_on_about"]
+[connection signal="pressed" from="Canvas/Main/LeftColumn/MenuCard/VBox/QuitButton" to="." method="_on_quit"]
 [connection signal="pressed" from="Canvas/Options/Card/VBox/ButtonRow/ResetButton" to="Canvas/Options/OptionsMenu" method="_on_reset"]
 [connection signal="pressed" from="Canvas/Options/Card/VBox/ButtonRow/BackButton" to="." method="_on_back"]
 [connection signal="pressed" from="Canvas/About/Card/VBox/SushiWaUmai" to="." method="_on_open_url"]

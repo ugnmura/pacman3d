@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/pellet.gd" id="1"]
 [ext_resource type="Mesh" path="res://meshes/pellet.tres" id="2"]
@@ -7,27 +7,17 @@
 radius = 0.5
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pellet"]
-albedo_color = Color(1, 0.78, 0.45, 1)
+albedo_color = Color(1, 0.78, 0.46, 1)
 roughness = 0.35
 emission_enabled = true
 emission = Color(1, 0.72, 0.32, 1)
-emission_energy_multiplier = 0.45
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_minimap_pellet"]
-shading_mode = 0
-emission_enabled = true
-emission = Color(1, 0.768627, 0.501961, 1)
-emission_energy_multiplier = 1.0
-
-[sub_resource type="PlaneMesh" id="PlaneMesh_minimap"]
-material = SubResource("StandardMaterial3D_minimap_pellet")
-size = Vector2(0.5, 0.5)
+emission_energy_multiplier = 0.40
 
 [node name="Pellet" type="Node3D"]
 script = ExtResource("1")
 score = 10
 effect_duration = 1.0
-spin_speed = 1.5
+spin_speed = 1.4
 bob_amplitude = 0.05
 
 [node name="Area" type="Area3D" parent="."]
@@ -41,8 +31,3 @@ shape = SubResource("SphereShape3D_pickup")
 transform = Transform3D(0.22, 0, 0, 0, 0.22, 0, 0, 0, 0.22, 0, 0, 0)
 mesh = ExtResource("2")
 material_override = SubResource("StandardMaterial3D_pellet")
-
-[node name="Minimap" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
-layers = 2
-mesh = SubResource("PlaneMesh_minimap")

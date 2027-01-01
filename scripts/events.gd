@@ -20,6 +20,7 @@ signal settings_changed
 
 var total_score := 0
 var high_score := 0
+var stage := 1
 var can_interact := false
 var lives_left := 3
 
@@ -31,6 +32,7 @@ var danger_level := 0.0
 
 var respawn_animation_time := 2.0
 var mouse_sensitivity := 1.0
+var master_volume := 0.75
 var fov := 68.0
 var edge_outlines_enabled := true
 var screen_shake_enabled := true
@@ -73,6 +75,7 @@ func apply_setting_change() -> void:
 
 func reset_default_settings() -> void:
 	mouse_sensitivity = 1.0
+	master_volume = 0.75
 	fov = 68.0
 	edge_outlines_enabled = true
 	screen_shake_enabled = true
@@ -85,6 +88,7 @@ func load_settings() -> void:
 		return
 	high_score = int(cfg.get_value("stats", "high_score", 0))
 	mouse_sensitivity = clampf(float(cfg.get_value("controls", "mouse_sensitivity", 1.0)), 0.1, 2.0)
+	master_volume = clampf(float(cfg.get_value("audio", "master_volume", 0.75)), 0.0, 1.0)
 	fov = clampf(float(cfg.get_value("display", "fov", 68.0)), 55.0, 100.0)
 	edge_outlines_enabled = bool(cfg.get_value("graphics", "edge_outlines", true))
 	screen_shake_enabled = bool(cfg.get_value("graphics", "screen_shake", true))
@@ -94,6 +98,7 @@ func save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("stats", "high_score", high_score)
 	cfg.set_value("controls", "mouse_sensitivity", mouse_sensitivity)
+	cfg.set_value("audio", "master_volume", master_volume)
 	cfg.set_value("display", "fov", fov)
 	cfg.set_value("graphics", "edge_outlines", edge_outlines_enabled)
 	cfg.set_value("graphics", "screen_shake", screen_shake_enabled)

@@ -1,14 +1,14 @@
-[gd_scene load_steps=18 format=3]
+[gd_scene load_steps=21 format=3]
 
 [ext_resource type="Script" path="res://scripts/ghost_movement.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/ghost.gd" id="2"]
 [ext_resource type="Script" path="res://scripts/ghost_graphics.gd" id="3"]
 [ext_resource type="Script" path="res://scripts/red_ghost_targeting.gd" id="4"]
 [ext_resource type="Mesh" path="res://meshes/ghost_body.tres" id="5"]
-[ext_resource type="Mesh" path="res://meshes/ghost_eyes.tres" id="6"]
-[ext_resource type="Shader" path="res://shaders/slice.gdshader" id="7"]
-[ext_resource type="Texture2D" path="res://textures/RedGhost.png" id="8"]
-[ext_resource type="Texture2D" path="res://textures/FrightenedGhost.png" id="9"]
+[ext_resource type="Mesh" path="res://meshes/ghost_sclera.tres" id="6"]
+[ext_resource type="Mesh" path="res://meshes/ghost_pupils.tres" id="7"]
+[ext_resource type="Mesh" path="res://meshes/ghost_frightened_mouth.tres" id="9"]
+[ext_resource type="Shader" path="res://shaders/slice.gdshader" id="10"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_ghost"]
 radius = 0.85
@@ -17,30 +17,63 @@ radius = 0.85
 radius = 0.6
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_body"]
-shader = ExtResource("7")
-shader_parameter/albedo = ExtResource("8")
-shader_parameter/has_albedo = 1.0
-shader_parameter/albedo_color = Color(1, 1, 1, 1)
-shader_parameter/roughness = 0.5
+shader = ExtResource("10")
+shader_parameter/has_albedo = 0.0
+shader_parameter/albedo_color = Color(1, 0.14, 0.18, 1)
+shader_parameter/hem_color = Color(0.55, 0.08, 0.22, 1)
+shader_parameter/use_hem_gradient = 1.0
+shader_parameter/roughness = 0.25
+shader_parameter/emission_strength = 0.34
+shader_parameter/rim_strength = 0.72
+shader_parameter/skirt_wave = 1.0
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_eyes"]
-shader = ExtResource("7")
-shader_parameter/albedo = ExtResource("8")
-shader_parameter/has_albedo = 1.0
-shader_parameter/albedo_color = Color(1, 1, 1, 1)
-shader_parameter/roughness = 0.5
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sclera"]
+shader = ExtResource("10")
+shader_parameter/has_albedo = 0.0
+shader_parameter/albedo_color = Color(0.98, 0.99, 1, 1)
+shader_parameter/roughness = 0.12
+shader_parameter/emission_strength = 0.45
+shader_parameter/rim_strength = 0.25
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_pupils"]
+shader = ExtResource("10")
+shader_parameter/has_albedo = 0.0
+shader_parameter/albedo_color = Color(0.05, 0.08, 0.24, 1)
+shader_parameter/roughness = 0.08
+shader_parameter/emission_strength = 0.08
+shader_parameter/rim_strength = 0.35
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_brows"]
+shader = ExtResource("10")
+shader_parameter/has_albedo = 0.0
+shader_parameter/albedo_color = Color(0.32, 0.02, 0.06, 1)
+shader_parameter/roughness = 0.25
+shader_parameter/emission_strength = 0.15
+shader_parameter/rim_strength = 0.4
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_frightened"]
-shader = ExtResource("7")
-shader_parameter/albedo = ExtResource("9")
-shader_parameter/has_albedo = 1.0
-shader_parameter/albedo_color = Color(1, 1, 1, 1)
-shader_parameter/roughness = 0.5
+shader = ExtResource("10")
+shader_parameter/has_albedo = 0.0
+shader_parameter/albedo_color = Color(0.12, 0.28, 1, 1)
+shader_parameter/hem_color = Color(0.08, 0.12, 0.65, 1)
+shader_parameter/use_hem_gradient = 1.0
+shader_parameter/roughness = 0.26
+shader_parameter/emission_strength = 0.42
+shader_parameter/rim_strength = 0.85
+shader_parameter/skirt_wave = 1.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_mouth"]
+shader = ExtResource("10")
+shader_parameter/has_albedo = 0.0
+shader_parameter/albedo_color = Color(0.95, 0.97, 1, 1)
+shader_parameter/roughness = 0.15
+shader_parameter/emission_strength = 0.9
+shader_parameter/rim_strength = 0.4
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_minimap"]
 shading_mode = 0
 emission_enabled = true
-emission = Color(1, 0.15, 0.15, 1)
+emission = Color(1, 0.15, 0.18, 1)
 emission_energy_multiplier = 1.0
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_minimap"]
@@ -74,23 +107,27 @@ kill_score = 200
 [node name="Graphics" type="Node3D" parent="."]
 script = ExtResource("3")
 frightened_material = SubResource("ShaderMaterial_frightened")
-glow_color = Color(1, 0.18, 0.18, 1)
+glow_color = Color(1, 0.16, 0.18, 1)
 
 [node name="Ghost Renderer" type="Node3D" parent="Graphics"]
-transform = Transform3D(0.65, 0, 0, 0, 0.65, 0, 0, 0, 0.65, 0, 0, 0)
+transform = Transform3D(1.05, 0, 0, 0, 1.05, 0, 0, 0, 1.05, 0, -0.02, 0)
 
 [node name="Body" type="MeshInstance3D" parent="Graphics/Ghost Renderer"]
 mesh = ExtResource("5")
 surface_material_override/0 = SubResource("ShaderMaterial_body")
 
-[node name="Eyeball" type="MeshInstance3D" parent="Graphics/Ghost Renderer"]
+[node name="Sclera" type="MeshInstance3D" parent="Graphics/Ghost Renderer"]
 mesh = ExtResource("6")
-surface_material_override/0 = SubResource("ShaderMaterial_eyes")
+surface_material_override/0 = SubResource("ShaderMaterial_sclera")
 
-[node name="Minimap" type="MeshInstance3D" parent="Graphics"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
-layers = 2
-mesh = SubResource("PlaneMesh_minimap")
+[node name="Pupils" type="MeshInstance3D" parent="Graphics/Ghost Renderer"]
+mesh = ExtResource("7")
+surface_material_override/0 = SubResource("ShaderMaterial_pupils")
+
+[node name="FrightenedMouth" type="MeshInstance3D" parent="Graphics/Ghost Renderer"]
+visible = false
+mesh = ExtResource("9")
+surface_material_override/0 = SubResource("ShaderMaterial_mouth")
 
 [connection signal="area_entered" from="IntersectionDetector" to="." method="_on_area_entered"]
 [connection signal="area_exited" from="IntersectionDetector" to="." method="_on_area_exited"]
