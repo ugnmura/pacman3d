@@ -1,0 +1,162 @@
+[gd_scene load_steps=16 format=3]
+
+[ext_resource type="Script" path="res://scripts/player_movement.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/player_input.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/player.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/player_post_processing.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/camera_shake.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/speed_lines.gd" id="6"]
+[ext_resource type="Shader" path="res://shaders/post_fx.gdshader" id="7"]
+[ext_resource type="Shader" path="res://shaders/slice.gdshader" id="8"]
+[ext_resource type="Texture2D" path="res://textures/Pacman.png" id="9"]
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_player"]
+radius = 0.75
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_post"]
+shader = ExtResource("7")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_player_slice"]
+shader = ExtResource("8")
+shader_parameter/albedo = ExtResource("9")
+shader_parameter/has_albedo = 0.0
+shader_parameter/albedo_color = Color(1, 1, 0, 1)
+shader_parameter/roughness = 0.5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_minimap_pacman"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(1, 1, 0, 1)
+albedo_texture = ExtResource("9")
+emission_enabled = true
+emission = Color(1, 1, 0, 1)
+emission_energy_multiplier = 1.2
+emission_texture = ExtResource("9")
+
+[sub_resource type="SphereMesh" id="SphereMesh_body"]
+material = SubResource("ShaderMaterial_player_slice")
+radius = 0.75
+height = 1.5
+radial_segments = 24
+rings = 16
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_minimap"]
+material = SubResource("StandardMaterial3D_minimap_pacman")
+size = Vector2(1.4, 1.4)
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_speedlines"]
+emission_shape = 6
+emission_ring_axis = Vector3(0, 0, 1)
+emission_ring_height = 0.2
+emission_ring_radius = 1.2
+emission_ring_inner_radius = 0.75
+direction = Vector3(0, 0, 1)
+spread = 5.0
+gravity = Vector3(0, 0, 0)
+initial_velocity_min = 12.0
+initial_velocity_max = 22.0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_speedline"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+albedo_color = Color(0.85, 0.95, 1, 0.65)
+
+[sub_resource type="BoxMesh" id="BoxMesh_speedline"]
+material = SubResource("StandardMaterial3D_speedline")
+size = Vector3(0.02, 0.02, 0.7)
+
+[node name="Player" type="CharacterBody3D"]
+collision_layer = 1024
+collision_mask = 264
+script = ExtResource("1")
+speed = 10.0
+power_pellet_speed = 15.0
+graphics_object = NodePath("Graphics")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("SphereShape3D_player")
+
+[node name="Graphics" type="Node3D" parent="."]
+
+[node name="PlayerRenderer" type="MeshInstance3D" parent="Graphics"]
+cast_shadow = 0
+mesh = SubResource("SphereMesh_body")
+
+[node name="MinimapSprite" type="MeshInstance3D" parent="Graphics"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+layers = 2
+mesh = SubResource("PlaneMesh_minimap")
+
+[node name="Head" type="Node3D" parent="."]
+
+[node name="ShakePivot" type="Node3D" parent="Head"]
+
+[node name="CameraShake" type="Node3D" parent="Head/ShakePivot"]
+script = ExtResource("5")
+power_pellet_cam_shake = 1.0
+
+[node name="CamSync" type="RemoteTransform3D" parent="Head/ShakePivot"]
+remote_path = NodePath("../../../WorldView/Main Camera")
+
+[node name="SpeedLines" type="Node3D" parent="Head"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.5)
+script = ExtResource("6")
+emmision = 50.0
+
+[node name="Particles" type="GPUParticles3D" parent="Head/SpeedLines"]
+emitting = false
+amount = 50
+lifetime = 0.4
+process_material = SubResource("ParticleProcessMaterial_speedlines")
+draw_pass_1 = SubResource("BoxMesh_speedline")
+
+[node name="WorldView" type="SubViewport" parent="."]
+size = Vector2i(1920, 1080)
+render_target_update_mode = 4
+
+[node name="Main Camera" type="Camera3D" parent="WorldView" groups=["main_camera"]]
+fov = 60.0
+near = 0.1
+far = 5000.0
+cull_mask = 5
+current = true
+
+[node name="PlayerPostProcessing" type="Node3D" parent="WorldView/Main Camera"]
+script = ExtResource("4")
+post_material = SubResource("ShaderMaterial_post")
+
+[node name="ScreenFX" type="CanvasLayer" parent="."]
+layer = 0
+
+[node name="PostFXRect" type="ColorRect" parent="ScreenFX"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+material = SubResource("ShaderMaterial_post")
+
+[node name="PlayerInput" type="Node3D" parent="."]
+script = ExtResource("2")
+mouse_sensitivity = 1.0
+rotation_clamp = 80.0
+cam_transform = NodePath("../Head")
+
+[node name="Player" type="Node3D" parent="."]
+script = ExtResource("3")
+power_pellet_time = 15.0
+max_distance = 10.0
+glitchout_time = 1.0
+slomo_speed = 0.2
+slomo_duration = 0.5
+
+[node name="GhostTrigger" type="Area3D" parent="."]
+collision_layer = 1024
+collision_mask = 512
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="GhostTrigger"]
+shape = SubResource("SphereShape3D_player")
+
+[connection signal="body_entered" from="GhostTrigger" to="Player" method="_on_ghost_entered"]

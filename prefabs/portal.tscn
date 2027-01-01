@@ -1,0 +1,32 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/portal.gd" id="1"]
+[ext_resource type="Shader" path="res://shaders/portal.gdshader" id="2"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_trigger"]
+size = Vector3(2, 2, 2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_screen"]
+size = Vector3(2, 2, 0.05)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_portal"]
+shader = ExtResource("2")
+
+[node name="Portal" type="Node3D"]
+script = ExtResource("1")
+screen = NodePath("Screen")
+recursion_limit = 1
+near_clip_offset = 0.05
+near_clip_limit = 0.2
+
+[node name="Trigger" type="Area3D" parent="."]
+collision_layer = 4096
+collision_mask = 1536
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Trigger"]
+shape = SubResource("BoxShape3D_trigger")
+
+[node name="Screen" type="MeshInstance3D" parent="."]
+layers = 4
+mesh = SubResource("BoxMesh_screen")
+material_override = SubResource("ShaderMaterial_portal")

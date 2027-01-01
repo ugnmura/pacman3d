@@ -1,0 +1,226 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui_manager.gd" id="1"]
+[ext_resource type="FontFile" path="res://fonts/VT323-Regular.ttf" id="2"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+bg_color = Color(0.05, 0.06, 0.1, 0.82)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.25, 0.6, 1, 0.85)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="UI" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="Minimap" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 272.0
+offset_bottom = 272.0
+expand_mode = 1
+stretch_mode = 5
+mouse_filter = 2
+
+[node name="InGame" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="ScoreDisplay" type="Label" parent="InGame"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -250.0
+offset_top = 20.0
+offset_right = 250.0
+offset_bottom = 100.0
+theme_override_fonts/font = ExtResource("2")
+theme_override_font_sizes/font_size = 72
+text = "0"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="PacmanLivesLeft" type="HBoxContainer" parent="InGame"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -260.0
+offset_top = 16.0
+offset_right = -16.0
+offset_bottom = 91.0
+alignment = 2
+theme_override_constants/separation = 8
+
+[node name="Paused" type="Panel" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -260.0
+offset_top = -200.0
+offset_right = 260.0
+offset_bottom = 200.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="VBox" type="VBoxContainer" parent="Paused"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 30.0
+offset_top = 30.0
+offset_right = -30.0
+offset_bottom = -30.0
+alignment = 1
+theme_override_constants/separation = 20
+
+[node name="Title" type="Label" parent="Paused/VBox"]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("2")
+theme_override_font_sizes/font_size = 100
+text = "Paused"
+horizontal_alignment = 1
+
+[node name="ContinueButton" type="Button" parent="Paused/VBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(300, 90)
+theme_override_fonts/font = ExtResource("2")
+theme_override_font_sizes/font_size = 70
+text = "Continue"
+
+[node name="MainMenuButton" type="Button" parent="Paused/VBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(300, 90)
+theme_override_fonts/font = ExtResource("2")
+theme_override_font_sizes/font_size = 70
+text = "Main Menu"
+
+[node name="GameOverScreen" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Bg" type="ColorRect" parent="GameOverScreen"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0, 0, 0, 0.72)
+
+[node name="VBox" type="VBoxContainer" parent="GameOverScreen"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -260.0
+offset_top = -180.0
+offset_right = 260.0
+offset_bottom = 180.0
+alignment = 1
+theme_override_constants/separation = 20
+
+[node name="Title" type="Label" parent="GameOverScreen/VBox"]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("2")
+theme_override_font_sizes/font_size = 100
+text = "Game Over"
+horizontal_alignment = 1
+
+[node name="RetryButton" type="Button" parent="GameOverScreen/VBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(300, 90)
+theme_override_fonts/font = ExtResource("2")
+theme_override_font_sizes/font_size = 70
+text = "Retry"
+
+[node name="MainMenuButton" type="Button" parent="GameOverScreen/VBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(300, 90)
+theme_override_fonts/font = ExtResource("2")
+theme_override_font_sizes/font_size = 70
+text = "Main Menu"
+
+[node name="GameClearScreen" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Bg" type="ColorRect" parent="GameClearScreen"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0, 0, 0, 0.72)
+
+[node name="VBox" type="VBoxContainer" parent="GameClearScreen"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -260.0
+offset_top = -220.0
+offset_right = 260.0
+offset_bottom = 220.0
+alignment = 1
+theme_override_constants/separation = 20
+
+[node name="Title" type="Label" parent="GameClearScreen/VBox"]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("2")
+theme_override_font_sizes/font_size = 100
+text = "Game Clear"
+horizontal_alignment = 1
+
+[node name="Score" type="Label" parent="GameClearScreen/VBox"]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("2")
+theme_override_font_sizes/font_size = 72
+horizontal_alignment = 1
+
+[node name="RetryButton" type="Button" parent="GameClearScreen/VBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(300, 90)
+theme_override_fonts/font = ExtResource("2")
+theme_override_font_sizes/font_size = 70
+text = "Retry"
+
+[node name="MainMenuButton" type="Button" parent="GameClearScreen/VBox"]
+layout_mode = 2
+custom_minimum_size = Vector2(300, 90)
+theme_override_fonts/font = ExtResource("2")
+theme_override_font_sizes/font_size = 70
+text = "Main Menu"
+
+[connection signal="pressed" from="Paused/VBox/ContinueButton" to="." method="_on_continue_pressed"]
+[connection signal="pressed" from="Paused/VBox/MainMenuButton" to="." method="_on_main_menu_pressed"]
+[connection signal="pressed" from="GameOverScreen/VBox/RetryButton" to="." method="_on_retry_pressed"]
+[connection signal="pressed" from="GameOverScreen/VBox/MainMenuButton" to="." method="_on_main_menu_pressed"]
+[connection signal="pressed" from="GameClearScreen/VBox/RetryButton" to="." method="_on_retry_pressed"]
+[connection signal="pressed" from="GameClearScreen/VBox/MainMenuButton" to="." method="_on_main_menu_pressed"]
