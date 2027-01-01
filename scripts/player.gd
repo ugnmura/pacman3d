@@ -199,6 +199,7 @@ func _on_die(lives_left: int) -> void:
 
 
 func _after_glitchout(lives_left: int) -> void:
+	Sound.play_music("game")
 	var player_movement: PlayerMovement = get_tree().get_first_node_in_group("player") as PlayerMovement
 	if _post_processing:
 		_post_processing.reset_player()

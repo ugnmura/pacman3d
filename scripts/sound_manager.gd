@@ -1,30 +1,67 @@
 extends Node
-## Lightweight zero-asset procedural arcade sound synthesizer using compact
-## 16 kHz AudioStreamWAV buffers. UI sounds are ready immediately; gameplay
-## sounds synthesize lazily on the next idle frame so startup stays instant!
+## Plays the effects and music loops rendered by tools/gen_audio.py.
 
-const SAMPLE_RATE := 16000
+const SFX_NAMES := ["waka_a", "waka_b", "power", "ghost_1", "ghost_2", "ghost_3", "ghost_4",
+	"warp", "dash", "turn180", "bonus_spawn", "bonus_collect", "heartbeat", "power_warn",
+	"die", "clear", "ui_click", "ui_hover"]
+const MUSIC_DB := -11.0
+const FADE := 0.45
 
 var _sounds := {}
 var _pool: Array[AudioStreamPlayer] = []
 var _pool_idx := 0
 var _waka_flip := false
-var _gameplay_built := false
+var _music: AudioStreamPlayer = null
+var _music_name := ""
 
 
 func _ready() -> void:
+	# UI clicks and music keep playing while the game is paused.
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	for i in 12:
 		var p := AudioStreamPlayer.new()
-		p.bus = "Master"
 		add_child(p)
 		_pool.append(p)
-
-	# Instant UI feedback (~1 ms), defer gameplay SFX off the boot frame
-	_sounds["ui_click"] = _synth_sweep(620.0, 880.0, 0.042, "triangle", 0.16)
-	_sounds["ui_hover"] = _synth_sweep(420.0, 480.0, 0.024, "sine", 0.08)
+	for sound_name in SFX_NAMES:
+		_sounds[sound_name] = load("res://audio/sfx/%s.wav" % sound_name)
 	Events.settings_changed.connect(_apply_volume)
+	Events.power_pellet_collect.connect(play_music.bind("power"))
+	Events.power_pellet_end.connect(_on_power_end)
 	_apply_volume()
-	call_deferred("_build_gameplay_sounds")
+
+
+func play_music(track: String) -> void:
+	if track == _music_name:
+		return
+	_music_name = track
+	_fade_out(_music)
+	var stream := load("res://audio/music/%s.ogg" % track) as AudioStreamOggVorbis
+	stream.loop = true
+	_music = AudioStreamPlayer.new()
+	_music.stream = stream
+	_music.volume_db = -40.0
+	add_child(_music)
+	_music.play()
+	create_tween().set_ignore_time_scale().tween_property(_music, "volume_db", MUSIC_DB, FADE)
+
+
+func stop_music() -> void:
+	_music_name = ""
+	_fade_out(_music)
+	_music = null
+
+
+func _fade_out(player: AudioStreamPlayer) -> void:
+	if player == null:
+		return
+	var tween := create_tween().set_ignore_time_scale()
+	tween.tween_property(player, "volume_db", -40.0, FADE)
+	tween.tween_callback(player.queue_free)
+
+
+func _on_power_end() -> void:
+	if _music_name == "power":
+		play_music("game")
 
 
 func _apply_volume() -> void:
@@ -33,28 +70,6 @@ func _apply_volume() -> void:
 		var v := clampf(Events.master_volume, 0.0, 1.0)
 		AudioServer.set_bus_mute(idx, v <= 0.005)
 		AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(v, 0.001)))
-
-
-func _build_gameplay_sounds() -> void:
-	if _gameplay_built:
-		return
-	_gameplay_built = true
-	_sounds["waka_a"] = _synth_sweep(290.0, 460.0, 0.068, "triangle", 0.24)
-	_sounds["waka_b"] = _synth_sweep(440.0, 260.0, 0.068, "triangle", 0.24)
-	_sounds["power"] = _synth_chord([220.0, 330.0, 440.0, 660.0], 0.36, 0.30)
-	_sounds["ghost_1"] = _synth_sweep(420.0, 960.0, 0.20, "sine", 0.32)
-	_sounds["ghost_2"] = _synth_sweep(520.0, 1180.0, 0.22, "sine", 0.32)
-	_sounds["ghost_3"] = _synth_sweep(640.0, 1420.0, 0.24, "sine", 0.34)
-	_sounds["ghost_4"] = _synth_sweep(780.0, 1760.0, 0.26, "sine", 0.36)
-	_sounds["warp"] = _synth_sweep(520.0, 190.0, 0.18, "sine", 0.22)
-	_sounds["dash"] = _synth_sweep(220.0, 680.0, 0.14, "triangle", 0.24)
-	_sounds["turn180"] = _synth_sweep(340.0, 520.0, 0.08, "sine", 0.16)
-	_sounds["bonus_spawn"] = _synth_arpeggio([587.33, 880.0], 0.085, 0.24)
-	_sounds["bonus_collect"] = _synth_arpeggio([587.33, 783.99, 1174.66], 0.085, 0.30)
-	_sounds["heartbeat"] = _synth_sweep(105.0, 62.0, 0.11, "sine", 0.20)
-	_sounds["power_warn"] = _synth_sweep(740.0, 560.0, 0.065, "triangle", 0.18)
-	_sounds["die"] = _synth_sweep(480.0, 85.0, 0.55, "saw", 0.28)
-	_sounds["clear"] = _synth_arpeggio([523.25, 659.25, 783.99, 1046.5], 0.10, 0.28)
 
 
 func play_waka(streak: int = 0) -> void:
@@ -101,10 +116,12 @@ func play_power_warning(sec_left: int) -> void:
 
 
 func play_die() -> void:
+	stop_music()
 	_play("die")
 
 
 func play_stage_clear() -> void:
+	stop_music()
 	_play("clear")
 
 
@@ -117,85 +134,8 @@ func play_ui_hover() -> void:
 
 
 func _play(sound_name: String, pitch: float = 1.0) -> void:
-	if not _gameplay_built and not _sounds.has(sound_name):
-		_build_gameplay_sounds()
-	if not _sounds.has(sound_name) or _pool.is_empty():
-		return
 	var p := _pool[_pool_idx]
 	_pool_idx = (_pool_idx + 1) % _pool.size()
 	p.stream = _sounds[sound_name]
 	p.pitch_scale = pitch
 	p.play()
-
-
-func _synth_sweep(f0: float, f1: float, duration: float, wave: String, gain: float) -> AudioStreamWAV:
-	var samples := int(SAMPLE_RATE * duration)
-	var data := PackedByteArray()
-	data.resize(samples * 2)
-	var phase := 0.0
-	var inv_n := 1.0 / float(samples)
-	var tau_over_r := TAU / float(SAMPLE_RATE)
-	for i in samples:
-		var t := float(i) * inv_n
-		phase += tau_over_r * lerpf(f0, f1, t)
-		var s := _wave_sample(phase, wave)
-		var env := minf(t * 14.0, 1.0) * (1.0 - t)
-		data.encode_s16(i * 2, int(clampf(s * env * gain, -1.0, 1.0) * 32767.0))
-	return _make_wav(data)
-
-
-func _synth_chord(freqs: Array, duration: float, gain: float) -> AudioStreamWAV:
-	var samples := int(SAMPLE_RATE * duration)
-	var data := PackedByteArray()
-	data.resize(samples * 2)
-	var inv_n := 1.0 / float(samples)
-	var inv_r := 1.0 / float(SAMPLE_RATE)
-	var inv_f := 1.0 / float(freqs.size())
-	for i in samples:
-		var t := float(i) * inv_n
-		var sec := float(i) * inv_r
-		var s := 0.0
-		for f in freqs:
-			s += sin(TAU * float(f) * (1.0 + 0.12 * t) * sec)
-		var env := minf(t * 16.0, 1.0) * (1.0 - t)
-		data.encode_s16(i * 2, int(clampf(s * inv_f * env * gain, -1.0, 1.0) * 32767.0))
-	return _make_wav(data)
-
-
-func _synth_arpeggio(notes: Array, step_dur: float, gain: float) -> AudioStreamWAV:
-	var step_samples := int(SAMPLE_RATE * step_dur)
-	var data := PackedByteArray()
-	data.resize(step_samples * notes.size() * 2)
-	var inv_n := 1.0 / float(step_samples)
-	var inv_r := 1.0 / float(SAMPLE_RATE)
-	for n_idx in range(notes.size()):
-		var freq: float = float(notes[n_idx])
-		var base := n_idx * step_samples
-		for i in step_samples:
-			var t := float(i) * inv_n
-			var sec := float(i) * inv_r
-			var s := _wave_sample(TAU * freq * sec, "triangle") * 0.7 + sin(TAU * freq * 2.0 * sec) * 0.3
-			var env := minf(t * 16.0, 1.0) * (1.0 - t)
-			data.encode_s16((base + i) * 2, int(clampf(s * env * gain, -1.0, 1.0) * 32767.0))
-	return _make_wav(data)
-
-
-func _wave_sample(phase: float, wave: String) -> float:
-	match wave:
-		"triangle":
-			var p := phase / TAU
-			return 4.0 * absf(p - floor(p + 0.5)) - 1.0
-		"saw":
-			var p := phase / TAU
-			return 2.0 * (p - floor(p + 0.5))
-		_:
-			return sin(phase)
-
-
-func _make_wav(data: PackedByteArray) -> AudioStreamWAV:
-	var wav := AudioStreamWAV.new()
-	wav.format = AudioStreamWAV.FORMAT_16_BITS
-	wav.mix_rate = SAMPLE_RATE
-	wav.stereo = false
-	wav.data = data
-	return wav

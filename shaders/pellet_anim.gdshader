@@ -16,8 +16,9 @@ void vertex() {
 	float ang = TIME * spin_speed + phase;
 	float ca = cos(ang);
 	float sa = sin(ang);
-	vec3 v = VERTEX;
-	VERTEX = vec3(v.x * ca - v.z * sa, v.y + sin(TIME * bob_speed + phase) * bob_amp / 0.22, v.x * sa + v.z * ca);
+	// Shrink pellets right in front of the camera so they never block the view.
+	vec3 v = VERTEX * mix(0.5, 1.0, smoothstep(0.8, 3.5, distance(inst_pos.xz, CAMERA_POSITION_WORLD.xz)));
+	VERTEX = vec3(v.x * ca - v.z * sa, v.y + sin(TIME * bob_speed + phase) * bob_amp / 0.15, v.x * sa + v.z * ca);
 	vec3 n = NORMAL;
 	NORMAL = vec3(n.x * ca - n.z * sa, n.y, n.x * sa + n.z * ca);
 }

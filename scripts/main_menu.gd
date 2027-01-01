@@ -22,6 +22,7 @@ var _center_pellet: Node3D = null
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Engine.time_scale = 1.0
+	Sound.play_music("menu")
 	options_panel.visible = false
 	about_panel.visible = false
 	main_panel.visible = true
@@ -216,8 +217,11 @@ func _process(delta: float) -> void:
 		var radius := 3.6
 		var g := _orbit_ghosts[i]
 		g.position = Vector3(cos(angle) * radius, 1.1 + sin(t * 3.5 + float(i) * 1.5) * 0.14, sin(angle) * radius)
-		# Face tangent direction along orbit
-		g.rotation.y = -angle
+		# Always show the face to the viewer
+		var cam := get_viewport().get_camera_3d()
+		if cam:
+			var target := Vector3(cam.global_position.x, g.global_position.y, cam.global_position.z)
+			g.look_at(target, Vector3.UP, true)
 
 
 func _unhandled_input(event: InputEvent) -> void:

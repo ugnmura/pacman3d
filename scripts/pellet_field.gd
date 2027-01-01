@@ -7,7 +7,7 @@ extends Node3D
 
 const PICKUP_RADIUS_SQ := 1.12 * 1.12
 const STREAK_WINDOW := 1.45
-const PELLET_SCALE := 0.22
+const PELLET_SCALE := 0.15
 const BONUS_DURATION := 14.0
 const BONUS_THRESHOLDS := [70, 170]
 

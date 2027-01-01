@@ -254,12 +254,21 @@ func _toggle_minimap_size() -> void:
 	tw.tween_property(minimap_frame, "size", target_size, 0.18)
 
 
+## Pacman.png has its mouth pointing up; the HUD shows it facing right.
+func _life_icon_facing_right() -> Texture2D:
+	var img := _pacman_life_icon.get_image()
+	if img.is_compressed():
+		img.decompress()
+	img.rotate_90(CLOCKWISE)
+	return ImageTexture.create_from_image(img)
+
+
 func _setup_lives() -> void:
 	for c in lives_holder.get_children():
 		c.queue_free()
 	for i in _lives:
 		var icon := TextureRect.new()
-		icon.texture = _pacman_life_icon
+		icon.texture = _life_icon_facing_right()
 		icon.modulate = Color(1, 0.92, 0.15, 1)
 		icon.custom_minimum_size = Vector2(54, 54)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -389,7 +398,7 @@ func _on_game_clear() -> void:
 	in_game_ui.visible = false
 	pause_menu.visible = false
 	game_clear_screen.visible = true
-	game_clear_score_display.text = "Stage %d Clear!  ·  Score: %d  ·  Best: %d\nBest Streak: %d" % [Events.stage, Events.total_score, Events.high_score, Events.best_run_streak]
+	game_clear_score_display.text = "Score: %d  ·  Best: %d\nBest Streak: %d" % [Events.total_score, Events.high_score, Events.best_run_streak]
 	game_clear_new_best.visible = Events.total_score > _start_high_score and Events.total_score > 0
 	set_cursor(true)
 

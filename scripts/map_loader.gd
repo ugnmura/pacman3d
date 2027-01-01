@@ -35,6 +35,7 @@ var _ghost_wall_material: ShaderMaterial
 
 
 func _ready() -> void:
+	Sound.play_music("game")
 	MapData.parse_map()
 	_ensure_geometry_cache()
 	_build_materials()

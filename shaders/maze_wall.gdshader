@@ -3,7 +3,7 @@ shader_type spatial;
 // micro-grain, procedural screen-space bump, whisper-thin hairline slab joints,
 // and quiet per-tile tonal variation (zero neon clutter, zero blurry bitmaps).
 
-uniform vec4 wall_color : source_color = vec4(0.24, 0.255, 0.29, 1.0);
+uniform vec4 wall_color : source_color = vec4(0.30, 0.31, 0.34, 1.0);
 uniform vec4 floor_color : source_color = vec4(0.145, 0.155, 0.185, 1.0);
 uniform vec4 roof_color : source_color = vec4(0.18, 0.19, 0.22, 1.0);
 uniform float power_mode : hint_range(0.0, 1.0) = 0.0;
