@@ -1,13 +1,8 @@
 shader_type spatial;
-// Port of "Custom/Slice" (Slice.shader): a Standard-surface material that
-// additionally clips the mesh against the portal plane. A point is drawn only
-// if dot(sliceCentre + sliceNormal*sliceOffsetDst - worldPos, sliceNormal) >= 0.
-// sliceNormal zero => no clipping (original resets it to zero off-portal).
+// Port of "Custom/Slice" (Slice.shader) with crisp nearest filtering for the
+// 4x1 ghost palette strips and accurate sRGB source_color decoding.
 
-uniform sampler2D albedo : filter_linear, source_color;
-// 1.0 = sample the albedo texture and tint by albedo_color; 0.0 = use
-// albedo_color as a solid colour (so a traveller can be a flat-coloured body,
-// e.g. the player, without a texture).
+uniform sampler2D albedo : filter_nearest, repeat_disable, source_color;
 uniform float has_albedo : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 albedo_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform float metallic : hint_range(0.0, 1.0) = 0.0;

@@ -110,10 +110,7 @@ func _build_materials() -> void:
 	_ghost_wall_material.albedo_color = Color8(255, 128, 0, 128)
 	_ghost_wall_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_ghost_wall_material.roughness = 0.5
-	_ghost_wall_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_ghost_wall_material.emission_enabled = true
-	_ghost_wall_material.emission = Color8(255, 128, 0)
-	_ghost_wall_material.emission_energy_multiplier = 0.3
+	_ghost_wall_material.metallic = 0.0
 
 
 ## Port of Map.CreateNormalWalls + CreateGhostTraversableWalls.

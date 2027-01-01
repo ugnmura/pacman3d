@@ -43,11 +43,27 @@ func _ready() -> void:
 	_view_cam.near = 0.3
 	_view_cam.far = 1000.0
 	_view_cam.fov = 60.0
-	# Exclude render layer 3 (portal screens) so linked_portal's screen cube
-	# never blocks the portal camera's view.
-	_view_cam.cull_mask = 1
+	# Exclude render layer 3 (portal screens) and layer 4 (main camera edge quad),
+	# include layer 1 (world) + layer 5 (portal camera's own edge-detect quad).
+	_view_cam.cull_mask = 1 | 16
 	_view_cam.current = true
 	_view.add_child(_view_cam)
+
+	# Attach matching EdgeDetect_BeforeTransparent quad inside PortalView so the
+	# view seen through the portal also has electric-blue edges.
+	var edge_quad := MeshInstance3D.new()
+	edge_quad.name = "PortalEdgeDetect"
+	var qm := QuadMesh.new()
+	qm.size = Vector2(2.0, 2.0)
+	edge_quad.mesh = qm
+	edge_quad.extra_cull_margin = 16384.0
+	edge_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	edge_quad.layers = 16
+	var edge_mat := ShaderMaterial.new()
+	edge_mat.render_priority = -10
+	edge_mat.shader = load("res://shaders/edge_detect.gdshader")
+	edge_quad.material_override = edge_mat
+	_view_cam.add_child(edge_quad)
 
 	if screen == null:
 		screen = get_node_or_null("Screen") as MeshInstance3D

@@ -1,9 +1,21 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/main_menu.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/options_menu.gd" id="2"]
 [ext_resource type="FontFile" path="res://fonts/VT323-Regular.ttf" id="3"]
 [ext_resource type="Texture2D" path="res://ui/CenterCircle.png" id="4"]
+[ext_resource type="Texture2D" path="res://textures/skybox/skybox_panoramic.png" id="5"]
+
+[sub_resource type="PanoramaSkyMaterial" id="sky_mat"]
+panorama = ExtResource("5")
+energy_multiplier = 0.65
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_mat")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
 
 [sub_resource type="Theme" id="theme"]
 default_font = ExtResource("3")
@@ -12,13 +24,19 @@ default_font_size = 40
 [node name="MainMenu" type="Node"]
 script = ExtResource("1")
 
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+current = true
+
 [node name="Canvas" type="CanvasLayer" parent="."]
 
 [node name="Background" type="ColorRect" parent="Canvas"]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-color = Color(0.04, 0.05, 0.1, 1)
+color = Color(0.02, 0.04, 0.06, 0.35)
 
 [node name="Main" type="Control" parent="Canvas"]
 layout_mode = 1

@@ -1,11 +1,9 @@
 class_name PlayerPostProcessing
 extends Node3D
-## Port of PlayerPostProcessing.cs. The 3D world is rendered into the player's
-## SubViewport (a sibling of the camera); this node drives the uniforms of the
-## full-screen post_fx shader (res/shaders/post_fx.gdshader), a canvas_item
-## shader on a full-rect ColorRect that samples the viewport texture. It applies
-## the Unity pre-stack (DigitalGlitch / AnalogGlitch / ShockWave) plus the
-## volume-profile ColorGrading white balance, ChromaticAberration and Vignette.
+## Exact port of PlayerPostProcessing.cs + DigitalGlitchRenderer.cs +
+## AnalogGlitchRenderer.cs + ShockWaveRenderer.cs.
+## Drives the full-screen post_fx.gdshader on PostFXRect, including the real
+## 64x32 blocky Kino DigitalGlitch noise texture and trash frame buffer.
 
 const DIGITAL_GLITCH_INTENSITY := 0.5
 const SCAN_LINE_JITTER_INTENSITY := 0.5
@@ -24,27 +22,51 @@ var _respawn_anim_time := 0.0
 var _respawn_start := -1.0
 var _glitch_out := false
 var _shock_start := -1.0
-var _shock_speed := 1.0
+var _shock_speed := 3.0
 var _view: SubViewport = null
+
+# Real Kino DigitalGlitch 64x32 blocky noise texture & trash frame buffers
+var _noise_img: Image = null
+var _noise_tex: ImageTexture = null
+var _trash_tex_1: ImageTexture = null
+var _trash_tex_2: ImageTexture = null
+var _frame_count := 0
 
 
 func _ready() -> void:
-	# This node lives at Player/WorldView/Main Camera/PlayerPostProcessing, so:
-	#   "../.."   -> WorldView (the SubViewport)
-	#   "../../.." -> the player root (a Node3D in the main world)
 	_view = get_node("../..") as SubViewport
 	if _view:
-		# A SubViewport owns its own world by default; point it at the MAIN
-		# world so it renders the whole game (Godot 4.7: SubViewport is a plain
-		# Node, so the world must be set explicitly).
 		_view.world_3d = (get_node("../../..") as Node3D).get_world_3d()
 		if post_material:
 			post_material.set_shader_parameter("tex", _view.get_texture())
+
+	_init_digital_glitch_noise()
+
 	Events.power_pellet_collect.connect(_on_power_pellet_start)
 	Events.power_pellet_end.connect(_on_power_pellet_end)
 	Events.player_die.connect(_on_glitch_out)
-	set_glitch_intensity(0)
+	set_glitch_intensity(0.0)
 	_apply_static()
+
+
+func _init_digital_glitch_noise() -> void:
+	_noise_img = Image.create(64, 32, false, Image.FORMAT_RGBA8)
+	_update_noise_texture()
+	_noise_tex = ImageTexture.create_from_image(_noise_img)
+	if post_material:
+		post_material.set_shader_parameter("dg_noise_tex", _noise_tex)
+		post_material.set_shader_parameter("dg_has_trash", 0.0)
+
+
+func _update_noise_texture() -> void:
+	var col := Color(randf(), randf(), randf(), randf())
+	for y in 32:
+		for x in 64:
+			if randf() > 0.89:
+				col = Color(randf(), randf(), randf(), randf())
+			_noise_img.set_pixel(x, y, col)
+	if _noise_tex:
+		_noise_tex.update(_noise_img)
 
 
 func _exit_tree() -> void:
@@ -64,6 +86,7 @@ func _process(_delta: float) -> void:
 	if post_material == null:
 		return
 
+	_frame_count += 1
 	var dig := 0.0
 	var sl := 0.0
 	var shake := 0.0
@@ -81,9 +104,7 @@ func _process(_delta: float) -> void:
 		shake = 1.0
 		drift = 1.0
 
-	# Respawn animation override (port of ResetPlayer): lerp full glitch to 0
-	# over respawnAnimationTime with a *4 easing factor, plus a vertical-jump
-	# ping-pong.
+	# Respawn animation override (port of ResetPlayer)
 	if _respawn_start >= 0.0:
 		var x := Time.get_ticks_msec() / 1000.0 - _respawn_start
 		var t := clampf(x / maxf(_respawn_anim_time, 0.001), 0.0, 1.0)
@@ -97,17 +118,36 @@ func _process(_delta: float) -> void:
 		if t >= 1.0:
 			_respawn_start = -1.0
 
+	# Exact DigitalGlitch.cs noise update & periodic trash frame capture
+	if dig > 0.005:
+		if randf() > lerpf(0.9, 0.5, dig):
+			_update_noise_texture()
+		if _view and (_frame_count % 13 == 0 or _frame_count % 73 == 0):
+			var vp_img := _view.get_texture().get_image()
+			if vp_img and not vp_img.is_empty():
+				if _frame_count % 13 == 0:
+					if _trash_tex_1 == null or _trash_tex_1.get_size() != Vector2(vp_img.get_size()):
+						_trash_tex_1 = ImageTexture.create_from_image(vp_img)
+					else:
+						_trash_tex_1.update(vp_img)
+				if _frame_count % 73 == 0:
+					if _trash_tex_2 == null or _trash_tex_2.get_size() != Vector2(vp_img.get_size()):
+						_trash_tex_2 = ImageTexture.create_from_image(vp_img)
+					else:
+						_trash_tex_2.update(vp_img)
+		var trash_tex: ImageTexture = _trash_tex_1 if (randf() > 0.5 or _trash_tex_2 == null) else _trash_tex_2
+		if trash_tex != null:
+			post_material.set_shader_parameter("dg_trash_tex", trash_tex)
+			post_material.set_shader_parameter("dg_has_trash", 1.0)
+
 	_set_glitch_uniforms(dig, sl, shake, drift, vj_amount)
 
 	var now := Time.get_ticks_msec() / 1000.0
 	post_material.set_shader_parameter("gl_time", now)
-	post_material.set_shader_parameter("dg_time", now)
-	# original: verticalJumpTime += dt * vjump * 11.3; here vjump is the
-	# respawn ping-pong so we fold its magnitude into the time param.
 	post_material.set_shader_parameter("gl_vertical_jump_time", fmod(now * 11.3, 1.0) * vj_amount)
 	post_material.set_shader_parameter("gl_color_drift_time", fmod(now * 606.11, 10000.0))
 
-	# ShockWave (port of ShockWave.CreateShockWave / the 1/speed auto-disable).
+	# ShockWave (port of ShockWave.CreateShockWave / 1/speed auto-disable)
 	if _shock_start >= 0.0:
 		var st := now - _shock_start
 		if st < 1.0 / maxf(_shock_speed, 0.001):
@@ -120,8 +160,6 @@ func _process(_delta: float) -> void:
 
 func _set_glitch_uniforms(dig: float, sl: float, shake: float, drift: float, vj_amount: float) -> void:
 	post_material.set_shader_parameter("dg_intensity", dig)
-	# AnalogGlitch param mapping from AnalogGlitchRenderer.cs:
-	#   sl_thresh = clamp01(1 - jitter*1.2);  sl_disp = 0.002 + jitter^3 * 0.05
 	var sl_thresh := clampf(1.0 - sl * 1.2, 0.0, 1.0)
 	var sl_disp := 0.002 + pow(sl, 3.0) * 0.05
 	post_material.set_shader_parameter("gl_scanline_thresh", sl_thresh)
