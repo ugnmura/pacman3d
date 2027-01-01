@@ -20,6 +20,7 @@ extends Node3D
 
 var _view: SubViewport = null
 var _view_cam: Camera3D = null
+var _edge_quad: MeshInstance3D = null
 var _tracked := {}           # traveller Node3D -> clone Node3D
 var _player_cam: Camera3D = null
 var _trigger: Area3D = null
@@ -63,7 +64,10 @@ func _ready() -> void:
 	edge_mat.render_priority = -10
 	edge_mat.shader = load("res://shaders/edge_detect.gdshader")
 	edge_quad.material_override = edge_mat
+	edge_quad.visible = Events.edge_outlines_enabled
+	_edge_quad = edge_quad
 	_view_cam.add_child(edge_quad)
+	Events.settings_changed.connect(_on_settings_changed)
 
 	if screen == null:
 		screen = get_node_or_null("Screen") as MeshInstance3D
@@ -78,6 +82,16 @@ func _ready() -> void:
 			# Ensure each portal instance has its own ShaderMaterial instance.
 			_screen_mat = _screen_mat.duplicate() as ShaderMaterial
 			screen.material_override = _screen_mat
+
+
+func _exit_tree() -> void:
+	if Events.settings_changed.is_connected(_on_settings_changed):
+		Events.settings_changed.disconnect(_on_settings_changed)
+
+
+func _on_settings_changed() -> void:
+	if _edge_quad:
+		_edge_quad.visible = Events.edge_outlines_enabled
 
 
 func _process(_delta: float) -> void:

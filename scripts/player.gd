@@ -1,7 +1,8 @@
 class_name Player
 extends Node3D
-## Port of Player.cs: power-pellet kill window, ghost-proximity glitch,
-## death/respawn flow, ghost-kill slow motion, and game-clear handling.
+## Port of Player.cs enhanced with live HUD telemetry (power-pellet countdown,
+## danger proximity), smooth Power-Mode FOV kick, subtle first-person walk
+## head-bob, and live graphics settings sync (FOV & Edge Outlines).
 
 @export var power_pellet_time := 15.0
 @export var max_distance := 10.0
@@ -12,15 +13,24 @@ extends Node3D
 var can_kill_ghost := false
 
 var _post_processing: PlayerPostProcessing = null
+var _main_cam: Camera3D = null
+var _edge_quad: MeshInstance3D = null
+var _head: Node3D = null
+var _body: PlayerMovement = null
 var _power_pellet_timer: Timer = null
 var _die_timer: Timer = null
 var _reset_timer: Timer = null
 var _slomo_timer: Timer = null
+var _bob_phase := 0.0
 
 
 func _ready() -> void:
+	_body = get_parent() as PlayerMovement
+	_head = get_node_or_null("../Head") as Node3D
+	_main_cam = get_node_or_null("../WorldView/Main Camera") as Camera3D
+	_edge_quad = get_node_or_null("../WorldView/Main Camera/EdgeDetectQuad") as MeshInstance3D
 	_post_processing = get_node("../WorldView/Main Camera/PlayerPostProcessing") as PlayerPostProcessing
-	# timers (port of UnityTimer)
+
 	_power_pellet_timer = Timer.new(); _power_pellet_timer.one_shot = true; add_child(_power_pellet_timer)
 	_die_timer = Timer.new(); _die_timer.one_shot = true; add_child(_die_timer)
 	_reset_timer = Timer.new(); _reset_timer.one_shot = true; add_child(_reset_timer)
@@ -29,23 +39,58 @@ func _ready() -> void:
 	Events.power_pellet_collect.connect(_on_power_pellet_collect)
 	Events.player_die.connect(_on_die)
 	Events.game_clear.connect(_on_game_clear)
+	Events.settings_changed.connect(_apply_settings)
 	_power_pellet_timer.timeout.connect(_on_power_pellet_end)
 	_slomo_timer.timeout.connect(_end_slomo)
 
 	Ghost.reset_kill_count()
+	Events.power_pellet_duration = power_pellet_time
+	Events.power_pellet_time_left = 0.0
+	Events.danger_level = 0.0
 	Events.set_can_interact(true)
 	Events.set_lives_left(3)
+	_apply_settings()
 
 
 func _exit_tree() -> void:
 	if Events.power_pellet_collect.is_connected(_on_power_pellet_collect):
 		Events.power_pellet_collect.disconnect(_on_power_pellet_collect)
-	if Events.power_pellet_end.is_connected(_on_power_pellet_end):
-		Events.power_pellet_end.disconnect(_on_power_pellet_end)
 	if Events.player_die.is_connected(_on_die):
 		Events.player_die.disconnect(_on_die)
 	if Events.game_clear.is_connected(_on_game_clear):
 		Events.game_clear.disconnect(_on_game_clear)
+	if Events.settings_changed.is_connected(_apply_settings):
+		Events.settings_changed.disconnect(_apply_settings)
+
+
+func _apply_settings() -> void:
+	if _edge_quad:
+		_edge_quad.visible = Events.edge_outlines_enabled
+	if _main_cam and not can_kill_ghost:
+		_main_cam.fov = Events.fov
+
+
+func _process(delta: float) -> void:
+	# Sync power pellet countdown for HUD & ghost warning blink
+	if can_kill_ghost and _power_pellet_timer and not _power_pellet_timer.is_stopped():
+		Events.power_pellet_time_left = _power_pellet_timer.time_left
+	else:
+		Events.power_pellet_time_left = 0.0
+
+	# Smooth Power Mode FOV kick (+10 deg when sprinting with power pellet)
+	if _main_cam:
+		var target_fov := Events.fov + (10.0 if can_kill_ghost else 0.0)
+		_main_cam.fov = lerpf(_main_cam.fov, target_fov, clampf(delta * 6.0, 0.0, 1.0))
+
+	# Subtle tactile first-person walk head-bob
+	if _head and _body:
+		var horiz_speed := Vector2(_body.velocity.x, _body.velocity.z).length()
+		if Events.can_interact and horiz_speed > 0.5:
+			var rate := 10.5 if not can_kill_ghost else 14.0
+			_bob_phase += delta * rate
+			_head.position.y = lerpf(_head.position.y, sin(_bob_phase) * 0.045, clampf(delta * 12.0, 0.0, 1.0))
+		else:
+			_head.position.y = lerpf(_head.position.y, 0.0, clampf(delta * 10.0, 0.0, 1.0))
 
 
 func _physics_process(_delta: float) -> void:
@@ -54,16 +99,20 @@ func _physics_process(_delta: float) -> void:
 		var closest_sq := INF
 		for g in ghosts:
 			var gp: Node3D = g
+			var gs := gp.get_node_or_null("Ghost") as Ghost
+			if gs and gs.is_dead:
+				continue
 			var d := (gp.global_position - global_position).length_squared()
 			if d < closest_sq:
 				closest_sq = d
 		var dist := sqrt(closest_sq) if closest_sq < INF else max_distance
 		var val := 1.0 - clampf(dist / max_distance, 0.0, 1.0)
+		Events.danger_level = val
 		_post_processing.set_glitch_intensity(val)
+	else:
+		Events.danger_level = 0.0
 
 
-## Port of Player.OnTriggerEnter (ghost contact) -> handled here by the player
-## Area3D body/area entered callbacks.
 func _on_ghost_entered(ghost: Node3D) -> void:
 	if not Events.can_interact:
 		return
@@ -90,13 +139,17 @@ func _end_slomo() -> void:
 func _on_power_pellet_collect() -> void:
 	can_kill_ghost = true
 	Ghost.reset_kill_count()
+	Events.danger_level = 0.0
+	Events.power_pellet_duration = power_pellet_time
+	Events.power_pellet_time_left = power_pellet_time
 	if _post_processing:
-		_post_processing.set_glitch_intensity(0)
+		_post_processing.set_glitch_intensity(0.0)
 	_power_pellet_timer.start(power_pellet_time)
 
 
 func _on_power_pellet_end() -> void:
 	can_kill_ghost = false
+	Events.power_pellet_time_left = 0.0
 	Events.power_pellet_end.emit()
 
 
@@ -104,16 +157,15 @@ func _on_game_clear() -> void:
 	Events.set_can_interact(false)
 
 
-## Port of Player.OnDie.
 func _on_die(lives_left: int) -> void:
 	Events.set_can_interact(false)
+	Events.danger_level = 0.0
 	if lives_left != 0:
 		_die_timer.start(glitchout_time)
 		_die_timer.timeout.connect(_after_glitchout.bind(lives_left), CONNECT_ONE_SHOT)
 
 
 func _after_glitchout(lives_left: int) -> void:
-	# The player body is the root of the player scene (a PlayerMovement).
 	var player_movement: PlayerMovement = get_tree().get_first_node_in_group("player") as PlayerMovement
 	if _post_processing:
 		_post_processing.reset_player()

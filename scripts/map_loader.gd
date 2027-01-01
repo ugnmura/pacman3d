@@ -27,13 +27,15 @@ var _ghost_scenes := {
 	"pink": preload("res://prefabs/pink_ghost.tscn"),
 	"orange": preload("res://prefabs/orange_ghost.tscn"),
 }
-var _wall_material: StandardMaterial3D
-var _ghost_wall_material: StandardMaterial3D
+var _wall_material: ShaderMaterial
+var _ghost_wall_material: ShaderMaterial
 
 
 func _ready() -> void:
 	MapData.parse_map()
 	_build_materials()
+	Events.power_pellet_collect.connect(_on_power_pellet_start)
+	Events.power_pellet_end.connect(_on_power_pellet_end)
 	var map := Node3D.new()
 	map.name = "Map"
 	add_child(map)
@@ -45,6 +47,26 @@ func _ready() -> void:
 	_create_intersections(map)
 	_create_player(map)
 	_create_minimap()
+	Events.set_pellets_remaining(MapData.pellet_positions.size() + MapData.power_pellet_positions.size(), MapData.pellet_positions.size() + MapData.power_pellet_positions.size())
+
+
+func _exit_tree() -> void:
+	if Events.power_pellet_collect.is_connected(_on_power_pellet_start):
+		Events.power_pellet_collect.disconnect(_on_power_pellet_start)
+	if Events.power_pellet_end.is_connected(_on_power_pellet_end):
+		Events.power_pellet_end.disconnect(_on_power_pellet_end)
+
+
+func _on_power_pellet_start() -> void:
+	if _wall_material:
+		var tw := create_tween()
+		tw.tween_method(func(v: float): _wall_material.set_shader_parameter("power_mode", v), 0.0, 1.0, 0.35)
+
+
+func _on_power_pellet_end() -> void:
+	if _wall_material:
+		var tw := create_tween()
+		tw.tween_method(func(v: float): _wall_material.set_shader_parameter("power_mode", v), 1.0, 0.0, 0.45)
 
 
 ## Port of Map.CreateMiniMap: the maze rendered top-down to a 256x256 texture
@@ -101,16 +123,11 @@ func _create_minimap() -> void:
 
 
 func _build_materials() -> void:
-	_wall_material = StandardMaterial3D.new()
-	_wall_material.albedo_color = Color8(64, 64, 64)
-	_wall_material.roughness = 0.5
-	_wall_material.metallic = 0.0
+	_wall_material = ShaderMaterial.new()
+	_wall_material.shader = load("res://shaders/maze_wall.gdshader")
 
-	_ghost_wall_material = StandardMaterial3D.new()
-	_ghost_wall_material.albedo_color = Color8(255, 128, 0, 128)
-	_ghost_wall_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_ghost_wall_material.roughness = 0.5
-	_ghost_wall_material.metallic = 0.0
+	_ghost_wall_material = ShaderMaterial.new()
+	_ghost_wall_material.shader = load("res://shaders/ghost_wall.gdshader")
 
 
 ## Port of Map.CreateNormalWalls + CreateGhostTraversableWalls.

@@ -6,8 +6,8 @@
 [sub_resource type="BoxShape3D" id="BoxShape3D_trigger"]
 size = Vector3(2, 2, 2)
 
-[sub_resource type="BoxMesh" id="BoxMesh_screen"]
-size = Vector3(2, 2, 0.05)
+[sub_resource type="QuadMesh" id="BoxMesh_screen"]
+size = Vector2(2, 2)
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_portal"]
 shader = ExtResource("2")

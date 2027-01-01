@@ -33,7 +33,7 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	if _target == null:
 		return
-	if not _enabled:
+	if not _enabled or not Events.screen_shake_enabled:
 		_target.position = _base_position
 		_target.rotation = _base_rotation
 		return

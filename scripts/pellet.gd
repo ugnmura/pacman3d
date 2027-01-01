@@ -1,15 +1,11 @@
 class_name Pellet
 extends Collectable
-## Port of Pellet.cs: a static registry of live pellets; raises game_clear when
-## the last one is eaten.
+## Port of Pellet.cs: static registry of live pellets; updates HUD pellet count
+## and emits game_clear when the last one is eaten.
 
 static var _all_food: Array[Pellet] = []
 
 
-## Static pellet-registry reset so a fresh map never inherits stale entries
-## (the original's static list could hold dead refs across scene reloads).
-## Declared here (not on PowerPellet) because scene_loader.gd calls it via
-## Pellet, matching the original where the static lives on Pellet.
 static func reset_registry() -> void:
 	_all_food.clear()
 
@@ -22,6 +18,7 @@ func _ready() -> void:
 func _get_collected() -> void:
 	super._get_collected()
 	_all_food.erase(self)
+	Events.set_pellets_remaining(_all_food.size())
 	if _all_food.is_empty():
 		Events.game_clear.emit()
 	queue_free()

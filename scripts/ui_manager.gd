@@ -1,72 +1,177 @@
 class_name UIManager
 extends Control
-## Port of UIManager.cs: score display, lives, pause menu, game-over and
-## game-clear screens, and cursor handling. Layout / text / font sizes come
-## from the original UI.unity (VT323, score 72, titles 100, buttons 70).
+## Upgraded arcade HUD & overlay manager: framed toggleable radar minimap,
+## animated score/high-score & pellet progress, power-mode countdown bar,
+## ghost-eat combo popups, subtle proximity danger border, live pause settings,
+## and polished Game Over / Stage Clear screens.
 
 var score_display: Label
+var best_label: Label
+var pellet_progress: ProgressBar
+var pellets_label: Label
 var lives_holder: HBoxContainer
 var in_game_ui: Control
-var pause_menu: Panel
+var pause_menu: Control
 var game_over_screen: Control
+var game_over_stats: Label
+var game_over_new_best: Label
 var game_clear_screen: Control
 var game_clear_score_display: Label
+var game_clear_new_best: Label
+var minimap_frame: PanelContainer
 var minimap_container: TextureRect
+var power_bar_panel: PanelContainer
+var power_label: Label
+var power_progress: ProgressBar
+var combo_popup: Label
+var reticle: TextureRect
+var controls_hint: PanelContainer
+var danger_overlay: Panel
+
+var _pause_sens_slider: HSlider
+var _pause_sens_val: Label
+var _pause_fov_slider: HSlider
+var _pause_fov_val: Label
 
 var _pacman_life_icon: Texture2D = null
 var _lives := 3
+var _start_high_score := 0
+var _minimap_expanded := false
+var _hint_timer := 5.5
+var _combo_tween: Tween = null
 
 
 func _ready() -> void:
-	score_display = get_node("InGame/ScoreDisplay") as Label
-	lives_holder = get_node("InGame/PacmanLivesLeft") as HBoxContainer
+	score_display = get_node("InGame/ScorePanel/VBox/ScoreDisplay") as Label
+	best_label = get_node("InGame/ScorePanel/VBox/TopRow/BestLabel") as Label
+	pellet_progress = get_node("InGame/ScorePanel/VBox/PelletRow/PelletProgress") as ProgressBar
+	pellets_label = get_node("InGame/ScorePanel/VBox/PelletRow/PelletsLabel") as Label
+	lives_holder = get_node("InGame/LivesPanel/VBox/PacmanLivesLeft") as HBoxContainer
 	in_game_ui = get_node("InGame") as Control
-	pause_menu = get_node("Paused") as Panel
+	pause_menu = get_node("Paused") as Control
 	game_over_screen = get_node("GameOverScreen") as Control
+	game_over_stats = get_node("GameOverScreen/Card/VBox/Stats") as Label
+	game_over_new_best = get_node("GameOverScreen/Card/VBox/NewBest") as Label
 	game_clear_screen = get_node("GameClearScreen") as Control
-	game_clear_score_display = get_node("GameClearScreen/VBox/Score") as Label
-	minimap_container = get_node("Minimap") as TextureRect
+	game_clear_score_display = get_node("GameClearScreen/Card/VBox/Score") as Label
+	game_clear_new_best = get_node("GameClearScreen/Card/VBox/NewBest") as Label
+	minimap_frame = get_node("InGame/MinimapFrame") as PanelContainer
+	minimap_container = get_node("InGame/MinimapFrame/VBox/Minimap") as TextureRect
+	power_bar_panel = get_node("InGame/PowerBarPanel") as PanelContainer
+	power_label = get_node("InGame/PowerBarPanel/VBox/PowerLabel") as Label
+	power_progress = get_node("InGame/PowerBarPanel/VBox/PowerProgress") as ProgressBar
+	combo_popup = get_node("InGame/ComboPopup") as Label
+	reticle = get_node("InGame/Reticle") as TextureRect
+	controls_hint = get_node("InGame/ControlsHint") as PanelContainer
+	danger_overlay = get_node("DangerOverlay") as Panel
 
+	_pause_sens_slider = get_node("Paused/Card/VBox/SensRow/Slider") as HSlider
+	_pause_sens_val = get_node("Paused/Card/VBox/SensRow/Val") as Label
+	_pause_fov_slider = get_node("Paused/Card/VBox/FovRow/Slider") as HSlider
+	_pause_fov_val = get_node("Paused/Card/VBox/FovRow/Val") as Label
+	_sync_pause_sliders()
+	_pause_sens_slider.value_changed.connect(_on_pause_sens_changed)
+	_pause_fov_slider.value_changed.connect(_on_pause_fov_changed)
+
+	_start_high_score = Events.high_score
 	Events.set_can_interact(true)
 	Events.total_score_changed.connect(_update_score)
+	Events.high_score_changed.connect(_update_high_score)
 	Events.lives_changed.connect(_update_lives)
+	Events.pellets_changed.connect(_update_pellets)
 	Events.game_clear.connect(_on_game_clear)
 	Events.pause_game.connect(_toggle_pause)
+	Events.power_pellet_collect.connect(_on_power_start)
+	Events.power_pellet_end.connect(_on_power_end)
+	Events.ghost_eaten_score.connect(_on_ghost_eaten_score)
+
 	_pacman_life_icon = load("res://textures/Pacman.png")
 	_setup_lives()
 	_update_score(Events.total_score)
+	_update_high_score(Events.high_score)
+	_update_pellets(Events.pellets_remaining, Events.pellets_total)
 	set_cursor(false)
 	_show_minimap()
 
 
-## The map loader's minimap SubViewport3D renders the top-down maze; display
-## its texture in the corner (the original shows the same 256x256 RT).
+func _exit_tree() -> void:
+	if Events.total_score_changed.is_connected(_update_score):
+		Events.total_score_changed.disconnect(_update_score)
+	if Events.high_score_changed.is_connected(_update_high_score):
+		Events.high_score_changed.disconnect(_update_high_score)
+	if Events.lives_changed.is_connected(_update_lives):
+		Events.lives_changed.disconnect(_update_lives)
+	if Events.pellets_changed.is_connected(_update_pellets):
+		Events.pellets_changed.disconnect(_update_pellets)
+	if Events.game_clear.is_connected(_on_game_clear):
+		Events.game_clear.disconnect(_on_game_clear)
+	if Events.pause_game.is_connected(_toggle_pause):
+		Events.pause_game.disconnect(_toggle_pause)
+	if Events.power_pellet_collect.is_connected(_on_power_start):
+		Events.power_pellet_collect.disconnect(_on_power_start)
+	if Events.power_pellet_end.is_connected(_on_power_end):
+		Events.power_pellet_end.disconnect(_on_power_end)
+	if Events.ghost_eaten_score.is_connected(_on_ghost_eaten_score):
+		Events.ghost_eaten_score.disconnect(_on_ghost_eaten_score)
+
+
+func _process(delta: float) -> void:
+	# Power mode countdown bar
+	if power_bar_panel and power_bar_panel.visible:
+		var left := maxf(Events.power_pellet_time_left, 0.0)
+		power_progress.max_value = maxf(Events.power_pellet_duration, 0.1)
+		power_progress.value = left
+		power_label.text = "POWER MODE   %.1fs" % left
+		if left <= 3.5:
+			var pulse := 0.55 + 0.45 * sin(Time.get_ticks_msec() / 1000.0 * 16.0)
+			power_label.modulate = Color(1.0, 0.35 + pulse * 0.55, 0.25 + pulse * 0.45, 1.0)
+		else:
+			power_label.modulate = Color.WHITE
+
+	# Subtle red danger border when a deadly ghost is close
+	if danger_overlay:
+		var d := clampf((Events.danger_level - 0.35) / 0.65, 0.0, 1.0)
+		var pulse := 0.65 + 0.35 * sin(Time.get_ticks_msec() / 1000.0 * 10.0)
+		danger_overlay.modulate.a = d * 0.55 * pulse if Events.can_interact else 0.0
+
+	# Fade out controls hint after first few seconds
+	if controls_hint and controls_hint.visible and Events.can_interact:
+		_hint_timer -= delta
+		if _hint_timer <= 0.0:
+			controls_hint.modulate.a = maxf(controls_hint.modulate.a - delta * 0.9, 0.0)
+			if controls_hint.modulate.a <= 0.01:
+				controls_hint.visible = false
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_M and Events.can_interact:
+			_toggle_minimap_size()
+		elif event.keycode == KEY_R and (pause_menu.visible or game_over_screen.visible or game_clear_screen.visible):
+			_on_retry_pressed()
+
+
+func _toggle_minimap_size() -> void:
+	_minimap_expanded = not _minimap_expanded
+	var target_size := Vector2(368, 398) if _minimap_expanded else Vector2(244, 274)
+	var tw := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(minimap_frame, "size", target_size, 0.18)
+
+
 func _show_minimap() -> void:
 	var svp := get_tree().get_first_node_in_group("minimap_viewport") as SubViewport
 	if svp:
 		minimap_container.texture = svp.get_texture()
 
 
-func _exit_tree() -> void:
-	if Events.total_score_changed.is_connected(_update_score):
-		Events.total_score_changed.disconnect(_update_score)
-	if Events.lives_changed.is_connected(_update_lives):
-		Events.lives_changed.disconnect(_update_lives)
-	if Events.game_clear.is_connected(_on_game_clear):
-		Events.game_clear.disconnect(_on_game_clear)
-	if Events.pause_game.is_connected(_toggle_pause):
-		Events.pause_game.disconnect(_toggle_pause)
-
-
-## Port of SetupLives: lives_holder gets one pacman icon per life.
 func _setup_lives() -> void:
 	for c in lives_holder.get_children():
 		c.queue_free()
 	for i in _lives:
 		var icon := TextureRect.new()
 		icon.texture = _pacman_life_icon
-		icon.modulate = Color(1, 1, 0, 1)
-		icon.custom_minimum_size = Vector2(75, 75)
+		icon.modulate = Color(1, 0.92, 0.15, 1)
+		icon.custom_minimum_size = Vector2(54, 54)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		lives_holder.add_child(icon)
@@ -75,8 +180,7 @@ func _setup_lives() -> void:
 func _update_lives(value: int) -> void:
 	_lives = value
 	for i in range(lives_holder.get_child_count()):
-		if i >= value:
-			lives_holder.get_child(i).visible = false
+		lives_holder.get_child(i).visible = i < value
 	if value == 0:
 		_game_over()
 
@@ -84,19 +188,73 @@ func _update_lives(value: int) -> void:
 func _update_score(value: int) -> void:
 	if score_display:
 		score_display.text = str(value)
+		score_display.pivot_offset = score_display.size * 0.5
+		if value > 0:
+			var tw := create_tween()
+			score_display.scale = Vector2(1.16, 1.16)
+			tw.tween_property(score_display, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK)
+
+
+func _update_high_score(value: int) -> void:
+	if best_label:
+		best_label.text = "BEST " + str(value)
+
+
+func _update_pellets(remaining: int, total: int) -> void:
+	if pellet_progress and total > 0:
+		pellet_progress.max_value = float(total)
+		pellet_progress.value = float(total - remaining)
+	if pellets_label:
+		pellets_label.text = "%d LEFT" % remaining
+
+
+func _on_power_start() -> void:
+	if power_bar_panel:
+		power_bar_panel.visible = true
+	if reticle:
+		reticle.modulate = Color(1.0, 0.65, 0.2, 0.72)
+
+
+func _on_power_end() -> void:
+	if power_bar_panel:
+		power_bar_panel.visible = false
+	if reticle:
+		reticle.modulate = Color(1.0, 1.0, 1.0, 0.42)
+
+
+func _on_ghost_eaten_score(points: int, combo: int) -> void:
+	if combo_popup == null:
+		return
+	combo_popup.text = "+%d  GHOST x%d!" % [points, combo]
+	combo_popup.visible = true
+	combo_popup.modulate = Color(0.45, 0.98, 1.0, 1.0)
+	combo_popup.pivot_offset = combo_popup.size * 0.5
+	combo_popup.scale = Vector2(1.35, 1.35)
+	if _combo_tween and _combo_tween.is_valid():
+		_combo_tween.kill()
+	_combo_tween = create_tween()
+	_combo_tween.tween_property(combo_popup, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK)
+	_combo_tween.tween_interval(0.7)
+	_combo_tween.tween_property(combo_popup, "modulate:a", 0.0, 0.3)
+	_combo_tween.tween_callback(func(): combo_popup.visible = false)
 
 
 func _game_over() -> void:
 	in_game_ui.visible = false
 	pause_menu.visible = false
 	game_over_screen.visible = true
+	var cleared := maxi(Events.pellets_total - Events.pellets_remaining, 0)
+	game_over_stats.text = "Score: %d   ·   Best: %d\nPellets: %d / %d" % [Events.total_score, Events.high_score, cleared, Events.pellets_total]
+	game_over_new_best.visible = Events.total_score > _start_high_score and Events.total_score > 0
 	set_cursor(true)
 
 
 func _on_game_clear() -> void:
 	in_game_ui.visible = false
+	pause_menu.visible = false
 	game_clear_screen.visible = true
-	game_clear_score_display.text = "Score: " + str(Events.total_score)
+	game_clear_score_display.text = "Score: %d   ·   Best: %d" % [Events.total_score, Events.high_score]
+	game_clear_new_best.visible = Events.total_score > _start_high_score and Events.total_score > 0
 	set_cursor(true)
 
 
@@ -104,7 +262,6 @@ func set_cursor(visible: bool) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if visible else Input.MOUSE_MODE_CAPTURED
 
 
-## Port of TooglePause.
 func _toggle_pause() -> void:
 	if game_over_screen.visible or game_clear_screen.visible:
 		return
@@ -112,20 +269,48 @@ func _toggle_pause() -> void:
 	Engine.time_scale = 0.0 if now_paused else 1.0
 	set_cursor(now_paused)
 	pause_menu.visible = now_paused
+	if now_paused:
+		_sync_pause_sliders()
 	Events.set_can_interact(not now_paused)
 
 
-# --- button handlers ---
+func _sync_pause_sliders() -> void:
+	if _pause_sens_slider:
+		_pause_sens_slider.set_value_no_signal(Events.mouse_sensitivity)
+		_pause_sens_val.text = "%.2fx" % Events.mouse_sensitivity
+	if _pause_fov_slider:
+		_pause_fov_slider.set_value_no_signal(Events.fov)
+		_pause_fov_val.text = "%d°" % int(Events.fov)
+
+
+func _on_pause_sens_changed(val: float) -> void:
+	Events.mouse_sensitivity = val
+	_pause_sens_val.text = "%.2fx" % val
+	Events.apply_setting_change()
+
+
+func _on_pause_fov_changed(val: float) -> void:
+	Events.fov = val
+	_pause_fov_val.text = "%d°" % int(val)
+	Events.apply_setting_change()
+
+
 func _on_continue_pressed() -> void:
 	_toggle_pause()
+
 
 func _on_retry_pressed() -> void:
 	Events.set_total_score(0)
 	Events.set_lives_left(3)
+	Events.power_pellet_time_left = 0.0
+	Events.danger_level = 0.0
 	SceneLoader.load_scene(SceneLoader.MAIN)
+
 
 func _on_main_menu_pressed() -> void:
 	Events.set_total_score(0)
 	Events.set_lives_left(3)
+	Events.power_pellet_time_left = 0.0
+	Events.danger_level = 0.0
 	set_cursor(true)
 	SceneLoader.load_scene(SceneLoader.MAIN_MENU)

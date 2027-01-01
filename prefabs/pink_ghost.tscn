@@ -74,6 +74,7 @@ kill_score = 200
 [node name="Graphics" type="Node3D" parent="."]
 script = ExtResource("3")
 frightened_material = SubResource("ShaderMaterial_frightened")
+glow_color = Color(1, 0.32, 0.85, 1)
 
 [node name="Ghost Renderer" type="Node3D" parent="Graphics"]
 transform = Transform3D(0.65, 0, 0, 0, 0.65, 0, 0, 0, 0.65, 0, 0, 0)
