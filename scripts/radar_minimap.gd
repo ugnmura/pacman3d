@@ -100,25 +100,46 @@ func _draw() -> void:
 				continue
 			draw_rect(Rect2(gx + 1.0, gy + cell_px * 0.3, cell_px - 2.0, cell_px * 0.4), COL_GHOST_GATE, true)
 
-	# Live pellets & pulsing power pellets
+	# Live regular pellets (from single-draw-call PelletField)
 	var now := Time.get_ticks_msec() / 1000.0
 	var pp_pulse := 1.0 + 0.25 * sin(now * 6.0)
+	var r_dot := maxf(cell_px * 0.12, 1.4)
+	for p3 in PelletField.get_live_pellet_positions():
+		var tpos := Vector2(p3.x / tile_sz, p3.z / tile_sz)
+		for x_off in x_shifts:
+			var pos := origin + (tpos + Vector2(float(x_off), 0.0)) * cell_px
+			if pos.x < -6.0 or pos.x > size.x + 6.0 or pos.y < -6.0 or pos.y > size.y + 6.0:
+				continue
+			draw_circle(pos, r_dot, COL_PELLET)
+
+	# Live pulsing power pellets
 	for pellet in Pellet.get_all_food():
 		if not is_instance_valid(pellet):
 			continue
 		var tpos := Vector2(pellet.global_position.x / tile_sz, pellet.global_position.z / tile_sz)
-		var is_pp := pellet is PowerPellet
 		for x_off in x_shifts:
 			var pos := origin + (tpos + Vector2(float(x_off), 0.0)) * cell_px
 			if pos.x < -8.0 or pos.x > size.x + 8.0 or pos.y < -8.0 or pos.y > size.y + 8.0:
 				continue
-			if is_pp:
-				var r := maxf(cell_px * 0.30 * pp_pulse, 3.0)
-				draw_circle(pos, r * 1.45, Color(1.0, 0.5, 0.1, 0.28))
-				draw_circle(pos, r, COL_POWER_PELLET)
-			else:
-				var r := maxf(cell_px * 0.12, 1.4)
-				draw_circle(pos, r, COL_PELLET)
+			var r := maxf(cell_px * 0.30 * pp_pulse, 3.0)
+			draw_circle(pos, r * 1.45, Color(1.0, 0.5, 0.1, 0.28))
+			draw_circle(pos, r, COL_POWER_PELLET)
+
+	# Pulsing emerald Bonus Arcade Gem diamond when active
+	if PelletField.has_active_bonus():
+		var b3 := PelletField.get_bonus_world_pos()
+		var bt := Vector2(b3.x / tile_sz, b3.z / tile_sz)
+		var br := maxf(cell_px * 0.38 * (1.0 + 0.18 * sin(now * 9.0)), 4.0)
+		for x_off in x_shifts:
+			var pos := origin + (bt + Vector2(float(x_off), 0.0)) * cell_px
+			if pos.x < -10.0 or pos.x > size.x + 10.0 or pos.y < -10.0 or pos.y > size.y + 10.0:
+				continue
+			draw_circle(pos, br * 1.5, Color(0.2, 1.0, 0.72, 0.26))
+			var dia := PackedVector2Array([
+				pos + Vector2(0, -br), pos + Vector2(br, 0),
+				pos + Vector2(0, br), pos + Vector2(-br, 0)
+			])
+			draw_colored_polygon(dia, Color(0.25, 1.0, 0.72, 1.0))
 
 	# Live color-coded ghosts
 	var ghosts := get_tree().get_nodes_in_group("ghosts")

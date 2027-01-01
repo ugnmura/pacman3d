@@ -7,8 +7,8 @@ extends Node3D
 @export var power_pellet_time := 15.0
 @export var max_distance := 10.0
 @export var glitchout_time := 1.0
-@export var slomo_speed := 0.2
-@export var slomo_duration := 0.5
+@export var slomo_speed := 0.22
+@export var slomo_duration := 0.32
 
 var can_kill_ghost := false
 
@@ -22,6 +22,8 @@ var _die_timer: Timer = null
 var _reset_timer: Timer = null
 var _slomo_timer: Timer = null
 var _bob_phase := 0.0
+var _heartbeat_cd := 0.0
+var _power_warn_sec := 4
 
 
 func _ready() -> void:
@@ -34,7 +36,7 @@ func _ready() -> void:
 	_power_pellet_timer = Timer.new(); _power_pellet_timer.one_shot = true; add_child(_power_pellet_timer)
 	_die_timer = Timer.new(); _die_timer.one_shot = true; add_child(_die_timer)
 	_reset_timer = Timer.new(); _reset_timer.one_shot = true; add_child(_reset_timer)
-	_slomo_timer = Timer.new(); _slomo_timer.one_shot = true; add_child(_slomo_timer)
+	_slomo_timer = Timer.new(); _slomo_timer.one_shot = true; _slomo_timer.ignore_time_scale = true; add_child(_slomo_timer)
 
 	Events.power_pellet_collect.connect(_on_power_pellet_collect)
 	Events.player_die.connect(_on_die)
@@ -73,18 +75,29 @@ func _apply_settings() -> void:
 
 
 func _process(delta: float) -> void:
-	# Sync power pellet countdown for HUD & ghost warning blink
+	# Sync power pellet countdown for HUD, ghost warning blink, and 3-2-1 audio tick
 	if can_kill_ghost and _power_pellet_timer and not _power_pellet_timer.is_stopped():
-		Events.power_pellet_time_left = _power_pellet_timer.time_left
+		var left := _power_pellet_timer.time_left
+		Events.power_pellet_time_left = left
+		if left <= 3.05:
+			var sec_i := int(ceil(left))
+			if sec_i < _power_warn_sec and sec_i >= 1:
+				_power_warn_sec = sec_i
+				Sound.play_power_warning(sec_i)
+		else:
+			_power_warn_sec = 4
 	else:
 		Events.power_pellet_time_left = 0.0
+		_power_warn_sec = 4
 
-	# Smooth Power Mode FOV kick (+10 deg when sprinting with power pellet)
+	# Smooth Power Mode (+10 deg) & Dash (+11 deg) FOV kick
 	if _main_cam:
-		var target_fov := Events.fov + (10.0 if can_kill_ghost else 0.0)
-		_main_cam.fov = lerpf(_main_cam.fov, target_fov, clampf(delta * 6.0, 0.0, 1.0))
+		var fov_boost := (10.0 if can_kill_ghost else 0.0) + (11.0 if (_body and _body.is_dashing) else 0.0)
+		var target_fov := Events.fov + fov_boost
+		var lerp_rate := 14.0 if (_body and _body.is_dashing) else 6.5
+		_main_cam.fov = lerpf(_main_cam.fov, target_fov, clampf(delta * lerp_rate, 0.0, 1.0))
 
-	# Subtle tactile first-person walk head-bob
+	# Tactile first-person walk head-bob + subtle strafe roll tilt
 	if _head and _body:
 		var horiz_speed := Vector2(_body.velocity.x, _body.velocity.z).length()
 		if Events.can_interact and horiz_speed > 0.5:
@@ -93,6 +106,17 @@ func _process(delta: float) -> void:
 			_head.position.y = lerpf(_head.position.y, sin(_bob_phase) * 0.045, clampf(delta * 12.0, 0.0, 1.0))
 		else:
 			_head.position.y = lerpf(_head.position.y, 0.0, clampf(delta * 10.0, 0.0, 1.0))
+		var target_roll := deg_to_rad(-_body.strafe_input * 1.85) if Events.can_interact else 0.0
+		_head.rotation.z = lerpf(_head.rotation.z, target_roll, clampf(delta * 11.0, 0.0, 1.0))
+
+	# Tense rhythmic heartbeat pulse when a deadly ghost gets close
+	if Events.can_interact and not can_kill_ghost and Events.danger_level > 0.48:
+		_heartbeat_cd -= delta
+		if _heartbeat_cd <= 0.0:
+			Sound.play_heartbeat(Events.danger_level)
+			_heartbeat_cd = lerpf(0.56, 0.24, clampf((Events.danger_level - 0.48) / 0.52, 0.0, 1.0))
+	else:
+		_heartbeat_cd = 0.0
 
 
 func _physics_process(_delta: float) -> void:
@@ -126,6 +150,11 @@ func _on_ghost_entered(ghost: Node3D) -> void:
 			if _post_processing:
 				_post_processing.create_shock_wave()
 			ghost_script.die()
+			# Reward aggressive ghost hunting: +1.2s bonus Power Mode time per ghost eaten!
+			if _power_pellet_timer and not _power_pellet_timer.is_stopped():
+				var new_left := minf(_power_pellet_timer.time_left + 1.2, power_pellet_time)
+				_power_pellet_timer.start(new_left)
+				Events.power_pellet_time_left = new_left
 			Slomo.set_time_scale(slomo_speed)
 			_slomo_timer.start(slomo_duration)
 		else:

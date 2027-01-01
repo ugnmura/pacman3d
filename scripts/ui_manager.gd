@@ -26,9 +26,14 @@ var power_label: Label
 var power_progress: ProgressBar
 var combo_popup: Label
 var ready_banner: Label
+var streak_badge: Label
+var dash_bar: ProgressBar
+var dash_label: Label
 var reticle: TextureRect
 var controls_hint: PanelContainer
 var danger_overlay: Panel
+var flash_overlay: ColorRect
+var _flash_tween: Tween = null
 
 var _pause_vol_slider: HSlider
 var _pause_vol_val: Label
@@ -68,9 +73,13 @@ func _ready() -> void:
 	power_progress = get_node("InGame/PowerBarPanel/VBox/PowerProgress") as ProgressBar
 	combo_popup = get_node("InGame/ComboPopup") as Label
 	ready_banner = get_node("InGame/ReadyBanner") as Label
+	streak_badge = get_node("InGame/StreakBadge") as Label
+	dash_bar = get_node("InGame/DashPanel/VBox/DashBar") as ProgressBar
+	dash_label = get_node("InGame/DashPanel/VBox/Top/DashLabel") as Label
 	reticle = get_node("InGame/Reticle") as TextureRect
 	controls_hint = get_node("InGame/ControlsHint") as PanelContainer
 	danger_overlay = get_node("DangerOverlay") as Panel
+	flash_overlay = get_node_or_null("FlashOverlay") as ColorRect
 
 	_pause_vol_slider = get_node("Paused/Card/VBox/VolRow/Slider") as HSlider
 	_pause_vol_val = get_node("Paused/Card/VBox/VolRow/Val") as Label
@@ -99,6 +108,9 @@ func _ready() -> void:
 	Events.power_pellet_end.connect(_on_power_end)
 	Events.ghost_eaten_score.connect(_on_ghost_eaten_score)
 	Events.player_die.connect(_on_player_die)
+	Events.streak_changed.connect(_on_streak_changed)
+	Events.bonus_collected.connect(_on_bonus_collected)
+	Events.dash_state_changed.connect(_on_dash_state_changed)
 
 	_pacman_life_icon = load("res://textures/Pacman.png")
 	_setup_lives()
@@ -106,6 +118,7 @@ func _ready() -> void:
 	_update_high_score(Events.high_score)
 	_update_pellets(Events.pellets_remaining, Events.pellets_total)
 	set_cursor(false)
+	_fade_entry_curtain()
 	_show_ready_banner("STAGE %d  —  READY!" % Events.stage)
 
 
@@ -130,6 +143,12 @@ func _exit_tree() -> void:
 		Events.ghost_eaten_score.disconnect(_on_ghost_eaten_score)
 	if Events.player_die.is_connected(_on_player_die):
 		Events.player_die.disconnect(_on_player_die)
+	if Events.streak_changed.is_connected(_on_streak_changed):
+		Events.streak_changed.disconnect(_on_streak_changed)
+	if Events.bonus_collected.is_connected(_on_bonus_collected):
+		Events.bonus_collected.disconnect(_on_bonus_collected)
+	if Events.dash_state_changed.is_connected(_on_dash_state_changed):
+		Events.dash_state_changed.disconnect(_on_dash_state_changed)
 
 
 func _process(delta: float) -> void:
@@ -198,7 +217,26 @@ func _show_ready_banner(msg: String) -> void:
 	_ready_tween.tween_callback(func(): ready_banner.visible = false)
 
 
+func _fade_entry_curtain() -> void:
+	if flash_overlay == null:
+		return
+	flash_overlay.color = Color(0.02, 0.03, 0.06, 0.82)
+	var tw := create_tween()
+	tw.tween_property(flash_overlay, "color:a", 0.0, 0.24).set_trans(Tween.TRANS_SINE)
+
+
+func _screen_flash(col: Color, peak_alpha: float, dur: float = 0.26) -> void:
+	if flash_overlay == null:
+		return
+	if _flash_tween and _flash_tween.is_valid():
+		_flash_tween.kill()
+	flash_overlay.color = Color(col.r, col.g, col.b, peak_alpha)
+	_flash_tween = create_tween()
+	_flash_tween.tween_property(flash_overlay, "color:a", 0.0, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
 func _on_player_die(lives_remaining: int) -> void:
+	_screen_flash(Color(1.0, 0.16, 0.18), 0.34, 0.38)
 	if lives_remaining > 0:
 		get_tree().create_timer(Events.respawn_animation_time).timeout.connect(
 			func():
@@ -261,6 +299,7 @@ func _update_pellets(remaining: int, total: int) -> void:
 
 
 func _on_power_start() -> void:
+	_screen_flash(Color(1.0, 0.58, 0.16), 0.18, 0.30)
 	if power_bar_panel:
 		power_bar_panel.visible = true
 	if reticle:
@@ -275,20 +314,65 @@ func _on_power_end() -> void:
 
 
 func _on_ghost_eaten_score(points: int, combo: int) -> void:
+	_screen_flash(Color(0.35, 0.95, 1.0), 0.22, 0.26)
+	_show_popup("+%d  GHOST ×%d!  (+1.2s)" % [points, combo], Color(0.45, 0.98, 1.0, 1.0))
+
+
+func _on_bonus_collected(points: int) -> void:
+	_screen_flash(Color(0.25, 1.0, 0.72), 0.20, 0.28)
+	_show_popup("+%d  BONUS GEM!" % points, Color(0.28, 1.0, 0.72, 1.0))
+
+
+func _show_popup(msg: String, col: Color) -> void:
 	if combo_popup == null:
 		return
-	combo_popup.text = "+%d  GHOST x%d!" % [points, combo]
+	if ready_banner and ready_banner.visible:
+		ready_banner.visible = false
+	combo_popup.text = msg
 	combo_popup.visible = true
-	combo_popup.modulate = Color(0.45, 0.98, 1.0, 1.0)
+	combo_popup.modulate = col
 	combo_popup.pivot_offset = combo_popup.size * 0.5
-	combo_popup.scale = Vector2(1.35, 1.35)
+	combo_popup.scale = Vector2(1.32, 1.32)
 	if _combo_tween and _combo_tween.is_valid():
 		_combo_tween.kill()
 	_combo_tween = create_tween()
 	_combo_tween.tween_property(combo_popup, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK)
-	_combo_tween.tween_interval(0.7)
+	_combo_tween.tween_interval(0.75)
 	_combo_tween.tween_property(combo_popup, "modulate:a", 0.0, 0.3)
 	_combo_tween.tween_callback(func(): combo_popup.visible = false)
+
+
+func _on_streak_changed(streak: int, mult: int) -> void:
+	if streak_badge == null:
+		return
+	if streak < 3:
+		streak_badge.visible = false
+		return
+	streak_badge.visible = true
+	streak_badge.text = "STREAK %d   ×%d" % [streak, mult]
+	if mult >= 4:
+		streak_badge.modulate = Color(0.42, 0.98, 1.0, 1.0)
+	elif mult >= 3:
+		streak_badge.modulate = Color(1.0, 0.58, 0.22, 1.0)
+	elif mult >= 2:
+		streak_badge.modulate = Color(1.0, 0.90, 0.30, 1.0)
+	else:
+		streak_badge.modulate = Color(0.92, 0.94, 1.0, 0.92)
+
+
+func _on_dash_state_changed(charge: float, active: bool) -> void:
+	if dash_bar:
+		dash_bar.value = charge
+	if dash_label:
+		if active:
+			dash_label.text = "DASH!"
+			dash_label.modulate = Color(1.0, 0.94, 0.35, 1.0)
+		elif charge >= 0.99:
+			dash_label.text = "DASH"
+			dash_label.modulate = Color(0.45, 0.95, 1.0, 1.0)
+		else:
+			dash_label.text = "CHARGE"
+			dash_label.modulate = Color(0.62, 0.72, 0.84, 0.85)
 
 
 func _game_over() -> void:
@@ -296,7 +380,7 @@ func _game_over() -> void:
 	pause_menu.visible = false
 	game_over_screen.visible = true
 	var cleared := maxi(Events.pellets_total - Events.pellets_remaining, 0)
-	game_over_stats.text = "Stage %d  ·  Score: %d  ·  Best: %d\nPellets: %d / %d" % [Events.stage, Events.total_score, Events.high_score, cleared, Events.pellets_total]
+	game_over_stats.text = "Stage %d  ·  Score: %d  ·  Best: %d\nPellets: %d / %d  ·  Best Streak: %d" % [Events.stage, Events.total_score, Events.high_score, cleared, Events.pellets_total, Events.best_run_streak]
 	game_over_new_best.visible = Events.total_score > _start_high_score and Events.total_score > 0
 	set_cursor(true)
 
@@ -305,7 +389,7 @@ func _on_game_clear() -> void:
 	in_game_ui.visible = false
 	pause_menu.visible = false
 	game_clear_screen.visible = true
-	game_clear_score_display.text = "Stage %d Clear!  ·  Score: %d  ·  Best: %d" % [Events.stage, Events.total_score, Events.high_score]
+	game_clear_score_display.text = "Stage %d Clear!  ·  Score: %d  ·  Best: %d\nBest Streak: %d" % [Events.stage, Events.total_score, Events.high_score, Events.best_run_streak]
 	game_clear_new_best.visible = Events.total_score > _start_high_score and Events.total_score > 0
 	set_cursor(true)
 
@@ -372,6 +456,7 @@ func _on_next_stage_pressed() -> void:
 func _on_retry_pressed() -> void:
 	Sound.play_ui_click()
 	Events.stage = 1
+	Events.best_run_streak = 0
 	Events.set_total_score(0)
 	Events.set_lives_left(3)
 	Events.power_pellet_time_left = 0.0
@@ -382,6 +467,7 @@ func _on_retry_pressed() -> void:
 func _on_main_menu_pressed() -> void:
 	Sound.play_ui_click()
 	Events.stage = 1
+	Events.best_run_streak = 0
 	Events.set_total_score(0)
 	Events.set_lives_left(3)
 	Events.power_pellet_time_left = 0.0

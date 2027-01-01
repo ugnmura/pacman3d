@@ -1,10 +1,17 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui_manager.gd" id="1"]
 [ext_resource type="Theme" path="res://ui/arcade_theme.tres" id="2"]
 [ext_resource type="Texture2D" path="res://ui/CenterCircle.png" id="3"]
 [ext_resource type="Script" path="res://scripts/radar_minimap.gd" id="4"]
 [ext_resource type="Script" path="res://scripts/threat_indicator.gd" id="5"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dash_fill"]
+bg_color = Color(0.32, 0.86, 1.0, 0.94)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hud_pill"]
 content_margin_left = 14.0
@@ -82,6 +89,14 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_danger")
+
+[node name="FlashOverlay" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.02, 0.03, 0.06, 0.82)
 
 [node name="InGame" type="Control" parent="."]
 layout_mode = 1
@@ -321,6 +336,65 @@ max_value = 15.0
 value = 15.0
 show_percentage = false
 
+[node name="StreakBadge" type="Label" parent="InGame"]
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -160.0
+offset_top = 142.0
+offset_right = 160.0
+offset_bottom = 178.0
+theme_override_colors/font_color = Color(1, 0.88, 0.32, 1)
+theme_override_colors/font_shadow_color = Color(0.04, 0.06, 0.12, 0.92)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 32
+text = "STREAK 12  ×2"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="DashPanel" type="PanelContainer" parent="InGame"]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 20.0
+offset_top = -78.0
+offset_right = 216.0
+offset_bottom = -20.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_hud_pill")
+
+[node name="VBox" type="VBoxContainer" parent="InGame/DashPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Top" type="HBoxContainer" parent="InGame/DashPanel/VBox"]
+layout_mode = 2
+
+[node name="DashLabel" type="Label" parent="InGame/DashPanel/VBox/Top"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.45, 0.9, 1, 1)
+theme_override_font_sizes/font_size = 20
+text = "DASH"
+
+[node name="KeyLabel" type="Label" parent="InGame/DashPanel/VBox/Top"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.76, 0.88, 1, 0.85)
+theme_override_font_sizes/font_size = 18
+text = "[SPACE]"
+
+[node name="DashBar" type="ProgressBar" parent="InGame/DashPanel/VBox"]
+custom_minimum_size = Vector2(0, 10)
+layout_mode = 2
+theme_override_styles/fill = SubResource("StyleBoxFlat_dash_fill")
+max_value = 1.0
+value = 1.0
+show_percentage = false
+
 [node name="ControlsHint" type="PanelContainer" parent="InGame"]
 layout_mode = 1
 anchors_preset = 7
@@ -328,9 +402,9 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -330.0
+offset_left = -390.0
 offset_top = -48.0
-offset_right = 330.0
+offset_right = 390.0
 offset_bottom = -12.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_hint")
@@ -338,8 +412,8 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_hint")
 [node name="Label" type="Label" parent="InGame/ControlsHint"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.76, 0.9, 1, 0.9)
-theme_override_font_sizes/font_size = 24
-text = "WASD Move   ·   Mouse Look   ·   M Radar   ·   ESC Pause"
+theme_override_font_sizes/font_size = 22
+text = "WASD Move  ·  SPACE Dash  ·  Q/RMB 180°  ·  M Radar  ·  ESC Pause"
 horizontal_alignment = 1
 
 [node name="Paused" type="Control" parent="."]

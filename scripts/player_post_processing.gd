@@ -36,6 +36,9 @@ var _frame_count := 0
 func _ready() -> void:
 	_view = get_node("../..") as SubViewport
 	if _view:
+		var root_size := get_tree().root.size
+		if root_size.x > 0 and root_size.y > 0:
+			_view.size = root_size
 		_view.world_3d = (get_node("../../..") as Node3D).get_world_3d()
 		if post_material:
 			post_material.set_shader_parameter("tex", _view.get_texture())

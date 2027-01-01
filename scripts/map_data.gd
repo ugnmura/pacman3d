@@ -22,6 +22,7 @@ const COLOR_CYAN_GHOST := Color8(0, 255, 255)
 const COLOR_PINK_GHOST := Color8(255, 0, 255)
 const COLOR_ORANGE_GHOST := Color8(255, 128, 0)
 
+static var _parsed := false
 static var _texture: Image
 static var _walls: Array[PackedByteArray]
 static var pellet_positions: Array[Vector2i] = []
@@ -36,6 +37,9 @@ static var player_position := Vector2i.ZERO
 
 
 static func parse_map() -> void:
+	if _parsed:
+		return
+	_parsed = true
 	var tex := load("res://textures/DefaultMap.png") as Texture2D
 	_texture = tex.get_image() if tex else Image.load_from_file("res://textures/DefaultMap.png")
 	_walls = []

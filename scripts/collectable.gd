@@ -1,7 +1,7 @@
 class_name Collectable
 extends Node3D
-## Port of Collectable.cs with gentle arcade spin/hover animation and glowing
-## collection particle burst.
+## Base collectable (used by the 4 corner Power Pellets). Reuses PelletField's
+## pooled burst particles to avoid per-pickup GPU allocation hitches.
 
 @export var score := 0
 @export var effect_duration := 1.0
@@ -50,50 +50,8 @@ func _on_body_entered(body: Node3D) -> void:
 
 func _get_collected() -> void:
 	_collected = true
-	Sound.play_waka()
-	Events.set_total_score(Events.total_score + score)
-	_spawn_effect()
+	if PelletField.instance != null:
+		PelletField.instance.on_power_pellet_eaten(global_position, score)
+	else:
+		Events.set_total_score(Events.total_score + score)
 	queue_free()
-
-
-func _spawn_effect() -> void:
-	var node := Node3D.new()
-	var particles := GPUParticles3D.new()
-	particles.emitting = true
-	particles.one_shot = true
-	particles.amount = 18
-	particles.lifetime = 0.55
-	particles.explosiveness = 1.0
-	particles.preprocess = 0.0
-
-	var mat := ParticleProcessMaterial.new()
-	mat.direction = Vector3(0, 1, 0)
-	mat.spread = 180.0
-	mat.initial_velocity_min = 2.2
-	mat.initial_velocity_max = 4.6
-	mat.gravity = Vector3(0, -3.0, 0)
-	mat.scale_min = 0.25
-	mat.scale_max = 0.55
-	particles.process_material = mat
-
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.22, 0.22)
-	var mat2 := StandardMaterial3D.new()
-	mat2.albedo_color = _effect_color()
-	mat2.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat2.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	mat2.emission_enabled = true
-	mat2.emission = _effect_color()
-	mat2.emission_energy_multiplier = 2.0
-	quad.material = mat2
-	particles.draw_pass_1 = quad
-	node.add_child(particles)
-	node.position = global_position
-	get_tree().current_scene.add_child(node)
-	var tween := get_tree().create_tween()
-	tween.tween_interval(effect_duration)
-	tween.tween_callback(node.queue_free)
-
-
-func _effect_color() -> Color:
-	return Color(1.0, 0.769, 0.502)

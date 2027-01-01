@@ -33,6 +33,56 @@ func _ready() -> void:
 	Events.settings_changed.connect(_apply_graphics_settings)
 	_apply_graphics_settings()
 	_build_3d_showcase()
+	# Background-preload gameplay & HUD scenes + warm shaders while user is in the menu so PLAY is instant!
+	SceneLoader.preload_in_background(SceneLoader.MAIN)
+	SceneLoader.preload_in_background(SceneLoader.UI)
+	_warm_gameplay_shaders()
+	get_tree().create_timer(0.15).timeout.connect(func():
+		if is_instance_valid(self):
+			MapLoader.warm_cache()
+	)
+
+
+func _warm_gameplay_shaders() -> void:
+	var warm_3d := Node3D.new()
+	warm_3d.position = Vector3(0.0, -4.0, 0.0)
+	warm_3d.scale = Vector3.ONE * 0.005
+
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = load("res://meshes/pellet.res")
+	mm.instance_count = 1
+	mm.set_instance_transform(0, Transform3D.IDENTITY)
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	var pmat := ShaderMaterial.new()
+	pmat.shader = load("res://shaders/pellet_anim.gdshader")
+	mmi.material_override = pmat
+	warm_3d.add_child(mmi)
+
+	var gw := MeshInstance3D.new()
+	gw.mesh = BoxMesh.new()
+	var gmat := ShaderMaterial.new()
+	gmat.shader = load("res://shaders/ghost_wall.gdshader")
+	gw.material_override = gmat
+	warm_3d.add_child(gw)
+	showcase_root.add_child(warm_3d)
+
+	var post_warm := ColorRect.new()
+	post_warm.size = Vector2(2, 2)
+	post_warm.modulate.a = 0.01
+	post_warm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var post_mat := ShaderMaterial.new()
+	post_mat.shader = load("res://shaders/post_fx.gdshader")
+	post_warm.material = post_mat
+	$Canvas.add_child(post_warm)
+
+	get_tree().create_timer(0.2).timeout.connect(func():
+		if is_instance_valid(warm_3d):
+			warm_3d.queue_free()
+		if is_instance_valid(post_warm):
+			post_warm.queue_free()
+	)
 
 
 func _wire_button_hover_sfx(root: Node) -> void:
@@ -68,7 +118,7 @@ func _build_3d_showcase() -> void:
 
 	# Glowing central faceted Power Pellet
 	var pp_mesh := MeshInstance3D.new()
-	pp_mesh.mesh = load("res://meshes/power_pellet.tres")
+	pp_mesh.mesh = load("res://meshes/power_pellet.res")
 	var pp_mat := StandardMaterial3D.new()
 	pp_mat.albedo_color = Color(1.0, 0.55, 0.2, 1.0)
 	pp_mat.roughness = 0.22
@@ -95,9 +145,9 @@ func _build_3d_showcase() -> void:
 		[Color(0.05, 0.92, 1.0), Color(0.06, 0.42, 0.85), Color(0.02, 0.25, 0.38)],
 		[Color(1.0, 0.56, 0.08), Color(0.68, 0.24, 0.05), Color(0.42, 0.16, 0.02)],
 	]
-	var body_mesh: Mesh = load("res://meshes/ghost_body.tres")
-	var sclera_mesh: Mesh = load("res://meshes/ghost_sclera.tres")
-	var pupils_mesh: Mesh = load("res://meshes/ghost_pupils.tres")
+	var body_mesh: Mesh = load("res://meshes/ghost_body.res")
+	var sclera_mesh: Mesh = load("res://meshes/ghost_sclera.res")
+	var pupils_mesh: Mesh = load("res://meshes/ghost_pupils.res")
 	var slice_shader: Shader = load("res://shaders/slice.gdshader")
 
 	var sclera_mat := ShaderMaterial.new()
@@ -186,6 +236,7 @@ func _fade_panel_in(panel: Control) -> void:
 func _on_play() -> void:
 	Sound.play_ui_click()
 	Events.stage = 1
+	Events.best_run_streak = 0
 	Events.set_total_score(0)
 	Events.set_lives_left(3)
 	SceneLoader.load_scene(SceneLoader.MAIN)

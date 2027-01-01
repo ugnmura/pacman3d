@@ -20,6 +20,7 @@ var is_in_intersection := false
 var _ghost_targeting: GhostTargeting = null
 var _scatter_timer := 0.0
 var _mode_timer := 0.0
+var _base_speed := 7.5
 
 
 func is_eaten() -> bool:
@@ -28,11 +29,22 @@ func is_eaten() -> bool:
 
 func _ready() -> void:
 	super._ready()
+	_base_speed = speed if speed > 0.0 else 7.5
 	_ghost_targeting = get_node_or_null("GhostTargeting") as GhostTargeting
 	_scatter_timer = scatter_time_interval
 	_mode_timer = mode_change_interval
 	Events.power_pellet_collect.connect(_start_frightened_mode)
 	Events.power_pellet_end.connect(_end_frightened_mode)
+
+
+func _sync_mode_speed() -> void:
+	match mode:
+		MovementMode.FRIGHTENED:
+			speed = _base_speed * 0.72
+		MovementMode.EATEN:
+			speed = _base_speed * 1.85
+		_:
+			speed = _base_speed
 
 
 func _exit_tree() -> void:
@@ -159,7 +171,10 @@ func _select_scatter_target_tile() -> void:
 
 ## Port of StartFrightenedMode / EndFrightenedMode / SwitchGhostMode / GetEaten.
 func _start_frightened_mode() -> void:
+	if mode == MovementMode.EATEN:
+		return
 	mode = MovementMode.FRIGHTENED
+	_sync_mode_speed()
 	invert_direction()
 
 func _end_frightened_mode() -> void:
@@ -176,14 +191,14 @@ func switch_ghost_mode(from_frightened_or_eaten: bool = false) -> void:
 		else:
 			mode = MovementMode.CHASE
 
-		# Original bug kept: `before != Eaten || before != Frightened` is always
-		# true, so this only reduces to `before != current -> invert`.
+		_sync_mode_speed()
 		if before != mode:
 			invert_direction()
 
 
 func get_eaten() -> void:
 	mode = MovementMode.EATEN
+	_sync_mode_speed()
 	target_tile = Vector2(MapData.get_random_ghost_house_position())
 	invert_direction()
 	ghost_eaten.emit()

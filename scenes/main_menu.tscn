@@ -163,7 +163,7 @@ offset_right = 760.0
 offset_bottom = -16.0
 theme_override_colors/font_color = Color(0.72, 0.84, 0.96, 0.78)
 theme_override_font_sizes/font_size = 24
-text = "WASD Move  ·  Mouse Look  ·  M Toggle Radar  ·  ESC Pause"
+text = "WASD Move  ·  SPACE Dash  ·  Q/RMB 180°  ·  M Radar  ·  ESC Pause"
 
 [node name="Options" type="Control" parent="Canvas"]
 visible = false
@@ -388,9 +388,10 @@ theme_override_colors/font_color = Color(0.88, 0.95, 1, 0.95)
 theme_override_font_sizes/font_size = 34
 text = "WASD / Arrow Keys   —   Move
 Mouse               —   Look Around
+Space / Shift       —   Arcade Dash
+Q / Right-Click     —   Quick 180° Turn
 M                   —   Toggle Radar Size
-ESC                 —   Pause / Resume
-R                   —   Quick Retry"
+ESC / R             —   Pause / Retry"
 horizontal_alignment = 1
 
 [node name="MadeBy" type="Label" parent="Canvas/About/Card/VBox"]

@@ -1,7 +1,7 @@
 [gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/pellet.gd" id="1"]
-[ext_resource type="Mesh" path="res://meshes/pellet.tres" id="2"]
+[ext_resource type="Mesh" path="res://meshes/pellet.res" id="2"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_pickup"]
 radius = 0.5

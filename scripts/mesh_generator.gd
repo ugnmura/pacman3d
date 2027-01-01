@@ -158,13 +158,12 @@ static func _build_wrapped_mesh(walls: Array[PackedByteArray], ext_x: int, ext_z
 								bn
 							)
 
-	st.generate_tangents()
 	var mesh := ArrayMesh.new()
 	st.commit(mesh)
 	return mesh
 
 
-## Ghost-house traversable barrier cubes with clean UVs & tangents.
+## Ghost-house traversable barrier cubes with clean UVs.
 static func mesh_cubes_from_height_map(height_map: Array[PackedByteArray]) -> Mesh:
 	var width := height_map[0].size()
 	var height := height_map.size()
@@ -200,7 +199,6 @@ static func mesh_cubes_from_height_map(height_map: Array[PackedByteArray]) -> Me
 				else:
 					_add_quad(st, Vector3(x1, TILE, wz), Vector3(x0, TILE, wz), Vector3(x1, 0.0, wz), Vector3(x0, 0.0, wz), Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1), Vector3.FORWARD)
 
-	st.generate_tangents()
 	var mesh := ArrayMesh.new()
 	st.commit(mesh)
 	return mesh

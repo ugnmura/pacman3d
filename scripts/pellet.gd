@@ -1,7 +1,7 @@
 class_name Pellet
 extends Collectable
-## Port of Pellet.cs: static registry of live pellets; updates HUD pellet count
-## and emits game_clear when the last one is eaten.
+## Registry for remaining standalone collectable nodes (Power Pellets).
+## Regular pellets live in the single-draw-call PelletField MultiMesh.
 
 static var _all_food: Array[Pellet] = []
 
@@ -20,9 +20,5 @@ func _ready() -> void:
 
 
 func _get_collected() -> void:
-	super._get_collected()
 	_all_food.erase(self)
-	Events.set_pellets_remaining(_all_food.size())
-	if _all_food.is_empty():
-		Events.game_clear.emit()
-	queue_free()
+	super._get_collected()

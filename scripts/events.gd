@@ -10,6 +10,9 @@ signal game_clear
 signal pause_game
 signal player_die(lives_left: int)
 signal ghost_eaten_score(points: int, combo: int)
+signal streak_changed(streak: int, multiplier: int)
+signal bonus_collected(points: int)
+signal dash_state_changed(charge_ratio: float, active: bool)
 
 signal total_score_changed(value: int)
 signal high_score_changed(value: int)
@@ -29,6 +32,11 @@ var pellets_total := 0
 var power_pellet_time_left := 0.0
 var power_pellet_duration := 15.0
 var danger_level := 0.0
+var pellet_streak := 0
+var best_run_streak := 0
+var streak_multiplier := 1
+var dash_charge := 1.0
+var dash_active := false
 
 var respawn_animation_time := 2.0
 var mouse_sensitivity := 1.0
@@ -66,6 +74,22 @@ func set_pellets_remaining(remaining: int, total: int = -1) -> void:
 	if total >= 0:
 		pellets_total = total
 	pellets_changed.emit(pellets_remaining, pellets_total)
+
+
+func set_streak(streak: int, mult: int) -> void:
+	if streak > best_run_streak:
+		best_run_streak = streak
+	if pellet_streak == streak and streak_multiplier == mult:
+		return
+	pellet_streak = streak
+	streak_multiplier = mult
+	streak_changed.emit(streak, mult)
+
+
+func set_dash_state(charge: float, active: bool) -> void:
+	dash_charge = clampf(charge, 0.0, 1.0)
+	dash_active = active
+	dash_state_changed.emit(dash_charge, active)
 
 
 func apply_setting_change() -> void:

@@ -140,7 +140,7 @@ func _on_power_pellet_start() -> void:
 		_frightened_mouth.visible = true
 	if _glow_light:
 		_glow_light.light_color = Color(0.15, 0.35, 1.0)
-		_glow_light.light_energy = 1.4
+		_glow_light.light_energy = 1.05
 
 
 func _on_power_pellet_end() -> void:
@@ -157,7 +157,7 @@ func _on_power_pellet_end() -> void:
 			_frightened_mouth.visible = false
 		if _glow_light:
 			_glow_light.light_color = glow_color
-			_glow_light.light_energy = 1.15
+			_glow_light.light_energy = 0.85
 
 
 func _on_ghost_eaten() -> void:
@@ -176,7 +176,7 @@ func _on_ghost_eaten() -> void:
 		_pupils.visible = true
 	if _glow_light:
 		_glow_light.light_color = Color(0.75, 0.92, 1.0)
-		_glow_light.light_energy = 0.65
+		_glow_light.light_energy = 0.55
 
 
 func _on_ghost_recover() -> void:
@@ -191,4 +191,4 @@ func _on_ghost_recover() -> void:
 		_pupils.visible = true
 	if _glow_light:
 		_glow_light.light_color = glow_color
-		_glow_light.light_energy = 1.25
+		_glow_light.light_energy = 0.85
