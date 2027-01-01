@@ -4,6 +4,17 @@ shader_type spatial;
 // PBR wall & floor textures shine.
 render_mode unshaded, fog_disabled, depth_draw_never, depth_test_disabled, cull_disabled;
 
+// The browser build uses the Compatibility renderer, which has no
+// normal/roughness buffer: there the outline pass draws nothing.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+void vertex() {
+	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
+}
+
+void fragment() {
+	discard;
+}
+#else
 uniform sampler2D screen_tex : hint_screen_texture, filter_nearest;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform sampler2D normal_roughness_tex : hint_normal_roughness_texture, filter_nearest;
@@ -67,3 +78,4 @@ void fragment() {
 		ALBEDO = mix(original, edges_color.rgb, amt);
 	}
 }
+#endif

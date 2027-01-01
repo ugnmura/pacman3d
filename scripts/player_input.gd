@@ -10,6 +10,7 @@ extends Node3D
 var x_rotation := 0.0
 var _player: PlayerMovement = null
 var _mouse_accum := Vector2.ZERO
+var _had_capture := false
 
 
 func _ready() -> void:
@@ -23,12 +24,29 @@ func _process(_delta: float) -> void:
 		_move_input()
 		_apply_look()
 		_pause_input()
+		_pause_on_lost_capture()
 	elif Engine.time_scale == 0.0:
 		_pause_input()
 	_apply_cam()
 
 
+## Browsers keep Esc for themselves: it only releases the mouse, so pause then.
+func _pause_on_lost_capture() -> void:
+	if not OS.has_feature("web") or not Events.can_interact:
+		return
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_had_capture = true
+	elif _had_capture:
+		_had_capture = false
+		Events.pause_game.emit()
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	# A browser only grants mouse capture in response to a click.
+	if OS.has_feature("web") and event is InputEventMouseButton and event.pressed \
+			and Events.can_interact and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_mouse_accum += event.relative
 	elif Events.can_interact and _player:

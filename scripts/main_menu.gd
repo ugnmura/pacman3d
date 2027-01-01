@@ -23,6 +23,7 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Engine.time_scale = 1.0
 	Sound.play_music("menu")
+	$Canvas/Main/LeftColumn/MenuCard/VBox/QuitButton.visible = not OS.has_feature("web")
 	options_panel.visible = false
 	about_panel.visible = false
 	main_panel.visible = true

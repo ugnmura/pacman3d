@@ -1,9 +1,14 @@
-name: Publish to itch.io
+name: Publish to itch.io and GitHub Pages
 
 on:
   push:
     branches: [main]
     paths-ignore: ['**.md']
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
 
 concurrency:
   group: itch
@@ -33,11 +38,13 @@ jobs:
 
       - name: Export
         run: |
-          mkdir -p build/windows build/linux
+          mkdir -p build/windows build/linux build/web
           godot --headless --import
           godot --headless --export-release Windows
           godot --headless --export-release Linux
           godot --headless --export-release macOS
+          godot --headless --export-release Web
+          test -s build/web/index.wasm -a -s build/web/index.pck
           test -s build/windows/pacman3d.exe -a -s build/linux/pacman3d.x86_64 -a -s build/pacman3d-osx.zip
 
       - name: Smoke test the Linux build
@@ -57,4 +64,19 @@ jobs:
           butler/butler push build/windows sushiwaumai/pacman3d:windows --userversion $version
           butler/butler push build/linux sushiwaumai/pacman3d:linux --userversion $version
           butler/butler push build/pacman3d-osx.zip sushiwaumai/pacman3d:osx --userversion $version
+          butler/butler push build/web sushiwaumai/pacman3d:html5 --userversion $version
           butler/butler status sushiwaumai/pacman3d
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  pages:
+    needs: publish
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
