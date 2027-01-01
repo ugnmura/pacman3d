@@ -1,0 +1,60 @@
+name: Publish to itch.io
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+
+concurrency:
+  group: itch
+  cancel-in-progress: true
+
+env:
+  GODOT: 4.7.2
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot and export templates
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/$GODOT-stable
+          curl -fsSL -o godot.zip $base/Godot_v$GODOT-stable_linux.x86_64.zip
+          curl -fsSL -o templates.tpz $base/Godot_v$GODOT-stable_export_templates.tpz
+          unzip -q godot.zip -d "$RUNNER_TEMP/godot"
+          mv "$RUNNER_TEMP"/godot/Godot_v* "$RUNNER_TEMP/godot/godot"
+          echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
+          dir=$HOME/.local/share/godot/export_templates/$GODOT.stable
+          mkdir -p "$dir"
+          unzip -q -j templates.tpz -d "$dir"
+          rm godot.zip templates.tpz
+
+      - name: Export
+        run: |
+          mkdir -p build/windows build/linux
+          godot --headless --import
+          godot --headless --export-release Windows
+          godot --headless --export-release Linux
+          godot --headless --export-release macOS
+          test -s build/windows/pacman3d.exe -a -s build/linux/pacman3d.x86_64 -a -s build/pacman3d-osx.zip
+
+      - name: Smoke test the Linux build
+        run: |
+          for scene in res://scenes/main_menu.tscn res://scenes/main.tscn; do
+            timeout 120 build/linux/pacman3d.x86_64 --headless --quit-after 300 $scene 2>&1 | tee smoke.log
+            ! grep -E "SCRIPT ERROR|Parse Error|Failed loading resource" smoke.log
+          done
+
+      - name: Push to itch.io
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_CREDENTIALS }}
+        run: |
+          curl -fsSL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d butler && chmod +x butler/butler
+          version=${GITHUB_SHA::7}
+          butler/butler push build/windows sushiwaumai/pacman3d:windows --userversion $version
+          butler/butler push build/linux sushiwaumai/pacman3d:linux --userversion $version
+          butler/butler push build/pacman3d-osx.zip sushiwaumai/pacman3d:osx --userversion $version
+          butler/butler status sushiwaumai/pacman3d
